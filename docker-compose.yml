@@ -1,0 +1,11 @@
+services:
+  techpack:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./config:/app/config
+      - ./template:/app/template
+      - ./assets/fonts:/app/assets/fonts
+      - ./cache:/app/cache
+    restart: unless-stopped

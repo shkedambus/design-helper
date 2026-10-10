@@ -1,0 +1,10 @@
+.venv
+.git
+.superpowers
+cache
+tests
+docs
+template
+config
+assets
+*.pdf
