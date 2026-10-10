@@ -7,6 +7,7 @@ from techpack.pdfdraw import trace
 from techpack.template import ShieldGeometry
 
 DEFAULT_HEIGHT_MM = 20.0
+WHITE_OUTLINE = (0, 0, 0, 0.3)
 
 
 def shield_size_mm(aspect: float, width_mm: float | None, height_mm: float | None) -> tuple[float, float]:
@@ -28,14 +29,16 @@ def draw_shield(page: pymupdf.Page, geom: ShieldGeometry, rect: pymupdf.Rect, va
     def to_pt(p):
         return pymupdf.Point(rect.x0 + p[0] * rect.width, rect.y0 + p[1] * rect.height)
 
+    # белый щит на белом листе не виден — обводим его тонкой серой линией
+    outline = WHITE_OUTLINE if not any(variant.shield.cmyk) else None
     shape = page.new_shape()
     if variant.letter == "knockout":
         trace(shape, geom.shield, to_pt)
         trace(shape, geom.letter, to_pt)
-        shape.finish(fill=variant.shield.pdf(), color=None, even_odd=True, closePath=False)
+        shape.finish(fill=variant.shield.pdf(), color=outline, width=0.3, even_odd=True, closePath=False)
     else:
         trace(shape, geom.shield, to_pt)
-        shape.finish(fill=variant.shield.pdf(), color=None, closePath=False)
+        shape.finish(fill=variant.shield.pdf(), color=outline, width=0.3, closePath=False)
         trace(shape, geom.letter, to_pt)
         shape.finish(fill=variant.letter.pdf(), color=None, closePath=False)
     shape.commit()

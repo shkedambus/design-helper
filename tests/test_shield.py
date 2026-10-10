@@ -52,3 +52,13 @@ def test_knockout_shield_is_single_even_odd_path(template_info, config):
     assert drawings[0]["even_odd"] is True
     assert tuple(drawings[0]["rect"]) == pytest.approx(tuple(rect), abs=0.05)
     assert "0 0 0 0 k" in page.read_contents().decode("latin1")
+
+
+def test_white_shield_gets_outline_to_stay_visible(template_info, config):
+    page, _ = _draw(template_info, config.variants["white"])
+    assert page.get_drawings()[0]["color"] is not None
+
+
+def test_colored_shield_has_no_outline(template_info, config):
+    page, _ = _draw(template_info, config.variants["yellow"])
+    assert all(d["color"] is None for d in page.get_drawings())
