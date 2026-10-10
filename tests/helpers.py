@@ -1,5 +1,10 @@
 from pathlib import Path
 
+from techpack.faces import build_scheme
+from techpack.gifts.parse import parse_page
+from techpack.models import BBox
+from techpack.svgscheme import parse_scheme
+
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
 TEMPLATE = ROOT / "template" / "template.pdf"
@@ -17,3 +22,13 @@ PAGES = {
 
 def page_html(pid: str) -> str:
     return PAGES[pid].read_text(encoding="utf-8")
+
+
+def scheme_for(pid: str, index: int = 0):
+    page = parse_page(pid, page_html(pid))
+    return build_scheme(index, parse_scheme(page.svgs[index]), page.layers, page.methods)
+
+
+def square(x0, y0, x1, y1):
+    path = (("M", (x0, y0)), ("L", (x1, y0)), ("L", (x1, y1)), ("L", (x0, y1)), ("Z",))
+    return path, BBox(x0, y0, x1, y1)
