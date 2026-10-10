@@ -1,0 +1,6 @@
+.venv/
+__pycache__/
+*.pyc
+cache/
+assets/fonts/*
+!assets/fonts/.gitkeep
