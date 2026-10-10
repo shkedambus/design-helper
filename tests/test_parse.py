@@ -83,3 +83,10 @@ def test_drawtypeids_in_unexpected_format_still_parse():
 def test_empty_page_is_parse_error():
     with pytest.raises(ParseError):
         parse_page("1", "")
+
+
+def test_print_area_method_label():
+    bbox = BBox(0, 0, 60, 59)
+    area = PrintArea("l1", ((0, 0), (60, 0), (60, 59)), bbox, (Method("4162", "SH1: Шелкография (1 цвет)"),))
+    assert area.method_label() == "SH1: Шелкография (1 цвет)"
+    assert PrintArea("l2", ((0, 0), (60, 0), (60, 59)), bbox, ()).method_label() == "Область нанесения"

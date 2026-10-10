@@ -85,4 +85,4 @@ def build(product: Product, choices: Choices, assets: Assets) -> BuildResult:
         size = shield_size_mm(assets.template.shield.aspect, choices.width_mm, choices.height_mm)
     except ValueError as e:
         raise BuildError(str(e)) from e
-    return compose(assets.template, scheme, area, variant, size, assets.fonts)
+    return compose(assets.template, scheme, place, area, variant, size, assets.fonts)

@@ -38,7 +38,7 @@ def square(x0, y0, x1, y1):
 def box_scheme(w: float, h: float) -> Scheme:
     path, bbox = square(0.0, 0.0, w, h)
     area = PrintArea("part1", ((0.0, 0.0), (w, 0.0), (w, h), (0.0, h)), bbox, ())
-    return Scheme(0, True, None, (w, h), (Part("part1", bbox, (path,)),), (Place("place1", "Деталь 1", "part1", (area,)),))
+    return Scheme(0, True, None, (w, h), (Part("part1", bbox, (path,), "Деталь 1"),), (Place("place1", "Деталь 1", "part1", (area,)),))
 
 
 class StubFetcher:

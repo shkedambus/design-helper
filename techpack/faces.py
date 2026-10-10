@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from dataclasses import replace
 
 from techpack.models import BBox, Method, Part, PathMM, Place, PrintArea, Scheme
 from techpack.svgscheme import RawScheme
@@ -102,11 +103,32 @@ def _fallback_places(parts: tuple[Part, ...]) -> tuple[Place, ...]:
     return tuple(places)
 
 
+def _common_name(names: list[str]) -> str | None:
+    """Общее имя мест одной детали: одно имя целиком или общая часть до запятой."""
+    unique = list(dict.fromkeys(names))
+    if len(unique) == 1:
+        return unique[0]
+    heads = {n.split(",", 1)[0].strip() for n in unique}
+    return heads.pop() if len(heads) == 1 and unique else None
+
+
+def _named_parts(parts: tuple[Part, ...], raw: RawScheme, layers) -> tuple[Part, ...]:
+    names: dict[str, list[str]] = {}
+    for layer_id, polygon in raw.prints:
+        name = layers.get(layer_id, (None, ()))[0]
+        if name:
+            names.setdefault(_part_for(BBox.of_points(polygon), parts).id, []).append(name)
+    return tuple(
+        replace(p, name=_common_name(names.get(p.id, [])) or f"Деталь {_part_no(p.id)}") for p in parts
+    )
+
+
 def build_scheme(index: int, raw: RawScheme, layers, methods) -> Scheme:
     if not raw.usable:
         return Scheme(index, False, raw.reason, raw.size_mm, (), ())
     parts = _parts(raw.outlines)
     if not parts:
         return Scheme(index, False, "в схеме нет контуров изделия", raw.size_mm, (), ())
+    parts = _named_parts(parts, raw, layers)
     places = _places(raw, parts, layers, methods) if raw.prints else _fallback_places(parts)
     return Scheme(index, True, None, raw.size_mm, parts, places)

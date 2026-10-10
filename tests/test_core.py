@@ -70,7 +70,6 @@ def _choices(**kw):
 async def test_build_zippa(assets):
     result = build(await _zippa(assets.config), _choices(height_mm=15), assets)
     assert result.pdf.startswith(b"%PDF")
-    assert result.scale == 1
 
 
 @pytest.mark.parametrize("kw,message", [

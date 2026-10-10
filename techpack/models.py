@@ -74,12 +74,16 @@ class PrintArea:
             return f"{', '.join(m.title for m in self.methods)} {size}"
         return f"Область {size}"
 
+    def method_label(self) -> str:
+        return ", ".join(m.title for m in self.methods) or "Область нанесения"
+
 
 @dataclass(frozen=True)
 class Part:
     id: str
     bbox: BBox
     paths: tuple[PathMM, ...]
+    name: str = ""  # «сторона b», «светлая лента»; подпись детали в техпаке
 
 
 @dataclass(frozen=True)
@@ -125,4 +129,3 @@ class BuildResult:
     pdf: bytes
     preview_png: bytes
     warnings: tuple[str, ...]
-    scale: int

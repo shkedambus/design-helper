@@ -10,7 +10,6 @@ from techpack.models import PathMM, Point
 PT_PER_MM = 72 / 25.4
 ZONE_PAD = 10.0
 MAKET_TEXT = "Макет"
-SCALE_TEXT = "M1:1"  # латинская M
 FOOTER_TEXT = "Цвета для печати:"
 
 # Геометрия плашек «Цвета для печати», снята с template.pdf (pt, от подписи «Цвета для печати:»).
@@ -21,7 +20,6 @@ SWATCH_STEP_X = 192.08
 SWATCH_TEXT_DX = 13.28
 SWATCH_TEXT_BASELINES = (15.7, 30.1)
 SWATCH_FONT_SIZE = 12.0
-SCALE_FONT_SIZE = 16.0
 
 
 class TemplateError(Exception):
@@ -40,21 +38,10 @@ class TemplateInfo:
     path: Path
     page_size: tuple[float, float]
     zone: pymupdf.Rect
-    scale_label: pymupdf.Rect
-    scale_origin: Point
-    scale_color: tuple[float, float, float]
     footer_label: pymupdf.Rect
     placeholder: pymupdf.Rect
     shield: ShieldGeometry
-
-
-def _span(page: pymupdf.Page, text: str) -> dict | None:
-    for block in page.get_text("dict")["blocks"]:
-        for line in block.get("lines", []):
-            for span in line["spans"]:
-                if span["text"].strip() == text:
-                    return span
-    return None
+    header_band: pymupdf.Rect | None  # плашка шапки на всю ширину; дотягивается при росте листа
 
 
 def _items_to_path(items, rect: pymupdf.Rect) -> PathMM:
@@ -100,8 +87,7 @@ def load_template(path: Path) -> TemplateInfo:
 
     maket = page.search_for(MAKET_TEXT)
     footer = page.search_for(FOOTER_TEXT)
-    scale = _span(page, SCALE_TEXT)
-    missing = [t for t, found in ((MAKET_TEXT, maket), (SCALE_TEXT, scale), (FOOTER_TEXT, footer)) if not found]
+    missing = [t for t, found in ((MAKET_TEXT, maket), (FOOTER_TEXT, footer)) if not found]
     if missing:
         raise TemplateError(f"в шаблоне {path} нет подписей: {', '.join(missing)}")
 
@@ -111,8 +97,12 @@ def load_template(path: Path) -> TemplateInfo:
     if zone.is_empty:
         raise TemplateError("подпись «Цвета для печати:» должна быть ниже подписи «Макет»")
 
+    drawings = page.get_drawings()
+    bands = [d["rect"] for d in drawings if d["rect"].y0 <= 0.5 and d["rect"].width >= width - 1]
+    header_band = max(bands, key=lambda r: r.height) if bands else None
+
     inside = sorted(
-        (d for d in page.get_drawings() if d["rect"] in zone),
+        (d for d in drawings if d["rect"] in zone),
         key=lambda d: d["rect"].width * d["rect"].height,
         reverse=True,
     )
@@ -132,22 +122,15 @@ def load_template(path: Path) -> TemplateInfo:
     placeholder = pymupdf.Rect(rect)
     for d in letters:
         placeholder |= d["rect"]
-    c = scale["color"]
-    color = ((c >> 16 & 255) / 255, (c >> 8 & 255) / 255, (c & 255) / 255)
-    return TemplateInfo(
-        Path(path), (width, height), zone, pymupdf.Rect(scale["bbox"]), tuple(scale["origin"]),
-        color, pymupdf.Rect(f), placeholder, geometry,
-    )
+    return TemplateInfo(Path(path), (width, height), zone, pymupdf.Rect(f), placeholder, geometry, header_band)
 
 
-def prepare_page(info: TemplateInfo, scale: int) -> pymupdf.Document:
+def prepare_page(info: TemplateInfo) -> pymupdf.Document:
     doc = pymupdf.open(info.path)
     page = doc[0]
     width, height = info.page_size
     page.add_redact_annot(info.placeholder + (-1, -1, 1, 1), fill=False)
     page.add_redact_annot(pymupdf.Rect(0, info.footer_label.y1 + 1, width, height), fill=False)
-    if scale != 1:
-        page.add_redact_annot(info.scale_label, fill=False)
     page.apply_redactions(
         images=pymupdf.PDF_REDACT_IMAGE_NONE,
         graphics=pymupdf.PDF_REDACT_LINE_ART_REMOVE_IF_COVERED,

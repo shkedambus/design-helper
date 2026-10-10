@@ -71,3 +71,26 @@ def test_same_name_on_two_parts_gives_two_places():
 def test_scheme_without_outlines_is_unusable():
     s = build_scheme(0, RawScheme(True, None, (10.0, 10.0), (), ()), {}, {})
     assert not s.usable and "контуров" in s.reason
+
+
+def test_part_names_from_places():
+    assert [p.name for p in scheme_for("177480").parts] == ["сторона а", "сторона b"]
+    assert {p.name for p in scheme_for("165000").parts} == {
+        "крышка, снаружи", "крышка, внутри", "светлая лента", "темная лента",
+    }
+    assert [p.name for p in scheme_for("172889").parts] == ["Деталь 1", "Деталь 2", "Деталь 3", "Деталь 4"]
+
+
+def test_part_name_without_common_head_falls_back():
+    raw = RawScheme(
+        True, None, (40.0, 50.0), (square(0, 0, 40, 50),),
+        (("n_1_print1", ((5, 5), (15, 5), (15, 15), (5, 15))),
+         ("n_1_print2", ((20, 20), (30, 20), (30, 30), (20, 30)))),
+    )
+    s = build_scheme(0, raw, {"n_1_print1": ("лицо", ()), "n_1_print2": ("оборот", ())}, {})
+    assert s.parts[0].name == "Деталь 1"
+
+
+def test_fallback_part_names():
+    raw = RawScheme(True, None, (100.0, 50.0), (square(0, 0, 40, 50), square(60, 0, 100, 50)), ())
+    assert [p.name for p in build_scheme(0, raw, {}, {}).parts] == ["Деталь 1", "Деталь 2"]

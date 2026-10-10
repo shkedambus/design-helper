@@ -12,7 +12,7 @@ def test_anchors_and_zone(template_info):
     assert t.zone.y0 == pytest.approx(586.25 + 10, abs=0.01)
     assert t.zone.y1 == pytest.approx(1115.57 - 10, abs=0.01)
     assert tuple(t.placeholder) == pytest.approx((392.6, 793.84, 449.29, 850.53), abs=0.01)
-    assert t.scale_origin == pytest.approx((115.95, 582.79), abs=0.01)
+    assert tuple(t.header_band) == pytest.approx((0, 0, 841.89, 63.5), abs=0.1)
     assert t.footer_label.y1 == pytest.approx(1131.02, abs=0.01)
 
 
@@ -27,18 +27,12 @@ def test_shield_geometry_is_normalized(template_info):
 
 
 def test_prepare_page_removes_placeholders(template_info):
-    page = prepare_page(template_info, 1)[0]
+    page = prepare_page(template_info)[0]
     text = page.get_text()
     assert "Pantone" not in text and "CMYK" not in text
     assert "Цвета для печати:" in text and "M1:1" in text and "Визуализация" in text
     assert not [d for d in page.get_drawings() if d["rect"] in template_info.zone]
     assert len(page.get_drawings()) == 3  # шапка: тёмная плашка, щит-лого, буква
-
-
-def test_prepare_page_removes_scale_label_when_scaled(template_info):
-    text = prepare_page(template_info, 3)[0].get_text()
-    assert "M1:1" not in text
-    assert "Макет" in text
 
 
 def test_template_without_anchors_is_error(tmp_path):
