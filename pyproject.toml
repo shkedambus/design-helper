@@ -29,3 +29,7 @@ build-backend = "hatchling.build"
 testpaths = ["tests"]
 pythonpath = ["."]
 asyncio_mode = "auto"
+filterwarnings = [
+  # шум SWIG-обёрток PyMuPDF на Python 3.14, к нашему коду не относится
+  "ignore:builtin type .* has no __module__ attribute:DeprecationWarning",
+]
