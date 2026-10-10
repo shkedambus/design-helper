@@ -66,3 +66,20 @@ def test_bbox_helpers():
     assert a.union(b) == BBox(0, 0, 20, 10)
     assert BBox.of_points([(1, 5), (3, 2)]) == BBox(1, 2, 3, 5)
     assert a.contains((10, 10)) and not a.contains((10.1, 5))
+
+
+def test_drawtypeids_in_unexpected_format_still_parse():
+    html = (
+        "<html><head><title>Кружка, белая (артикул 1.00)</title></head><body>"
+        '<button data-svglayerid="n_1_print1" data-name="бок" data-drawtypeids="136"></button>'
+        '<button data-svglayerid="n_1_print2" data-drawtypeids="[136,]"></button>'
+        "</body></html>"
+    )
+    page = parse_page("1", html)
+    assert page.layers["n_1_print1"] == ("бок", ("136",))
+    assert page.layers["n_1_print2"] == (None, ("136",))
+
+
+def test_empty_page_is_parse_error():
+    with pytest.raises(ParseError):
+        parse_page("1", "")

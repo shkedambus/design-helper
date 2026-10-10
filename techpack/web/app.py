@@ -3,6 +3,7 @@ from __future__ import annotations
 import base64
 import os
 import re
+import threading
 import uuid
 from pathlib import Path
 
@@ -21,6 +22,15 @@ from techpack.web.render import scheme_svg
 HERE = Path(__file__).parent
 _TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
 _USER_ERRORS = (FetchError, ParseError, NoScheme)
+
+
+_BUILD_LOCK = threading.Lock()
+
+
+def _serialized_build(*args):
+    # PyMuPDF не поддерживает работу из нескольких потоков одновременно
+    with _BUILD_LOCK:
+        return build(*args)
 
 
 def parse_mm(value: str | None) -> float | None:
@@ -105,7 +115,7 @@ def create_app(assets: Assets, fetcher: PageSource, builds_dir: Path) -> FastAPI
                 height_mm=parse_mm(height),
             )
             product = await analyze(f"https://gifts.ru/id/{pid}", fetcher, config)
-            result = await run_in_threadpool(build, product, choices, assets)
+            result = await run_in_threadpool(_serialized_build, product, choices, assets)
         except (BuildError, *_USER_ERRORS) as e:
             return templates.TemplateResponse(request, "_result.html", {"error": str(e)})
         token = uuid.uuid4().hex

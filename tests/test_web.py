@@ -102,3 +102,37 @@ def test_download_rejects_unknown_tokens(client, token):
 
 def test_health(client):
     assert client.get("/health").json()["status"] == "ok"
+
+
+def test_height_is_not_prefilled_so_width_alone_works(client):
+    r = client.get("/product/177480")
+    height_input = re.search(r'<input name="height"[^>]*>', r.text).group(0)
+    assert "value=" not in height_input and 'placeholder="20"' in height_input
+
+
+async def test_builds_are_serialized(assets, tmp_path, monkeypatch):
+    import asyncio
+    import time
+
+    import httpx
+
+    import techpack.web.app as web
+
+    active = {"now": 0, "max": 0}
+    real_build = web.build
+
+    def slow_build(*args, **kwargs):
+        active["now"] += 1
+        active["max"] = max(active["max"], active["now"])
+        time.sleep(0.05)
+        try:
+            return real_build(*args, **kwargs)
+        finally:
+            active["now"] -= 1
+
+    monkeypatch.setattr(web, "build", slow_build)
+    app = create_app(assets, StubFetcher(), tmp_path / "builds")
+    async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://test") as c:
+        responses = await asyncio.gather(*(c.post("/build", data=_build_form()) for _ in range(3)))
+    assert all("/download/" in r.text for r in responses)
+    assert active["max"] == 1  # PyMuPDF не потокобезопасен

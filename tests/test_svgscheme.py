@@ -52,3 +52,15 @@ def test_scheme_without_main_group_is_unusable():
     )
     assert not raw.usable
     assert "main" in raw.reason
+
+
+def test_curved_print_area_is_kept():
+    raw = parse_scheme(
+        '<svg xmlns="http://www.w3.org/2000/svg" width="100mm" height="100mm" viewBox="0 0 10000 10000">'
+        '<g id="main"><rect x="0" y="0" width="10000" height="10000"/></g>'
+        '<g id="n_1_print1"><circle cx="5000" cy="5000" r="2000"/></g></svg>'
+    )
+    ((layer_id, polygon),) = raw.prints
+    bb = BBox.of_points(polygon)
+    assert layer_id == "n_1_print1"
+    assert (bb.x0, bb.y0, bb.x1, bb.y1) == pytest.approx((30, 30, 70, 70), abs=0.5)

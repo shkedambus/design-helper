@@ -11,6 +11,7 @@ from techpack.models import BBox, PathMM, Point
 MM_PER_PX = 25.4 / 96  # svgelements приводит все координаты к px при 96 dpi
 _WIDTH_RE = re.compile(r'<svg\b[^>]*?\swidth="\s*([\d.]+)\s*([a-zA-Z%]*)\s*"', re.S)
 _PRINT_ID_RE = re.compile(r"^n_\d+_print\d+$")
+CURVE_SAMPLES = 8  # точек на одну кривую Безье в контуре области нанесения
 
 
 @dataclass(frozen=True)
@@ -49,6 +50,21 @@ def _segments(shape) -> PathMM:
     return tuple(out)
 
 
+def _outline_points(shape) -> list[Point]:
+    """Точки контура области нанесения; кривые (круг, скругления) сэмплируются."""
+    points: list[Point] = []
+    for seg in _segments(shape):
+        if seg[0] in ("M", "L"):
+            points.append(seg[1])
+        elif seg[0] == "C" and points:
+            (x0, y0), (x1, y1), (x2, y2), (x3, y3) = points[-1], seg[1], seg[2], seg[3]
+            for i in range(1, CURVE_SAMPLES + 1):
+                t = i / CURVE_SAMPLES
+                a, b, c, d = (1 - t) ** 3, 3 * (1 - t) ** 2 * t, 3 * (1 - t) * t**2, t**3
+                points.append((a * x0 + b * x1 + c * x2 + d * x3, a * y0 + b * y1 + c * y2 + d * y3))
+    return points
+
+
 def parse_scheme(svg_text: str) -> RawScheme:
     match = _WIDTH_RE.search(svg_text)
     unit = (match.group(2) or "px") if match else None
@@ -71,13 +87,7 @@ def parse_scheme(svg_text: str) -> RawScheme:
     prints = []
     for el in svg.select():
         if isinstance(el, Group) and el.id and _PRINT_ID_RE.match(str(el.id)):
-            points = [
-                seg[1]
-                for shape in el.select()
-                if isinstance(shape, Shape)
-                for seg in _segments(shape)
-                if seg[0] in ("M", "L")
-            ]
+            points = [p for shape in el.select() if isinstance(shape, Shape) for p in _outline_points(shape)]
             if len(points) >= 3:
                 prints.append((str(el.id), tuple(points)))
 
