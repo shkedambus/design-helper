@@ -1,0 +1,85 @@
+import pytest
+
+from techpack.config import Config
+from techpack.core import BuildError, NoScheme, analyze, build
+from techpack.gifts.fetch import InvalidUrl
+from techpack.gifts.parse import ParseError
+from techpack.models import Choices
+from tests.helpers import StubFetcher
+
+ZIPPA = "https://gifts.ru/id/177480"
+
+
+async def test_analyze_zippa(config):
+    product = await analyze(ZIPPA, StubFetcher(), config)
+    assert product.id == "177480" and product.article == "13996.00"
+    assert len(product.schemes) == 1 and product.schemes[0].usable
+    assert product.color_hint is None  # «полупрозрачный матовый» нет в стартовых правилах
+
+
+async def test_color_hint_matches_normalized_rule(config):
+    data = config.model_dump()
+    data["rules"]["Полупрозрачный  матовый"] = ["yellow"]
+    product = await analyze(ZIPPA, StubFetcher(), Config.model_validate(data))
+    assert product.color_hint == "полупрозрачный матовый"
+
+
+async def test_analyze_rejects_foreign_url_without_fetching(config):
+    stub = StubFetcher()
+    with pytest.raises(InvalidUrl):
+        await analyze("https://evil.example/id/1", stub, config)
+    assert stub.calls == []
+
+
+async def test_product_without_scheme(config):
+    with pytest.raises(NoScheme, match="нет схемы"):
+        await analyze("https://gifts.ru/id/140000", StubFetcher(), config)
+
+
+async def test_set_keeps_unusable_scheme_with_reason(config):
+    product = await analyze("https://gifts.ru/id/164402", StubFetcher(), config)
+    assert [s.usable for s in product.schemes] == [True, True, False]
+    assert "px" in product.schemes[2].reason
+
+
+async def test_all_schemes_unusable(config):
+    html = (
+        "<html><head><title>Кружка, белая (артикул 1.00) оптом</title></head><body>"
+        '<svg width="100px" height="10px" viewBox="0 0 10 10"><g id="main"></g></svg></body></html>'
+    )
+    with pytest.raises(NoScheme, match="не подходит"):
+        await analyze("https://gifts.ru/id/5", StubFetcher({"5": html}), config)
+
+
+async def test_generic_page_is_parse_error(config):
+    stub = StubFetcher({"9": "<html><head><title>Проект 111</title></head></html>"})
+    with pytest.raises(ParseError, match="артикул"):
+        await analyze("https://gifts.ru/id/9", stub, config)
+
+
+async def _zippa(config):
+    return await analyze(ZIPPA, StubFetcher(), config)
+
+
+def _choices(**kw):
+    base = dict(scheme_index=0, place_id="place1", area_index=0, product_color=None, variant_id="yellow")
+    base.update(kw)
+    return Choices(**base)
+
+
+async def test_build_zippa(assets):
+    result = build(await _zippa(assets.config), _choices(height_mm=15), assets)
+    assert result.pdf.startswith(b"%PDF")
+    assert result.scale == 1
+
+
+@pytest.mark.parametrize("kw,message", [
+    (dict(product_color="черный", variant_id="black"), "недоступен"),
+    (dict(place_id="place9"), "место"),
+    (dict(area_index=5), "области"),
+    (dict(scheme_index=3), "схем"),
+    (dict(height_mm=0), "больше 0"),
+])
+async def test_build_rejects_bad_choices(assets, kw, message):
+    with pytest.raises(BuildError, match=message):
+        build(await _zippa(assets.config), _choices(**kw), assets)

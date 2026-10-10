@@ -1,6 +1,7 @@
 from pathlib import Path
 
 from techpack.faces import build_scheme
+from techpack.gifts.fetch import ProductNotFound
 from techpack.gifts.parse import parse_page
 from techpack.models import BBox, Part, Place, PrintArea, Scheme
 from techpack.svgscheme import parse_scheme
@@ -38,3 +39,17 @@ def box_scheme(w: float, h: float) -> Scheme:
     path, bbox = square(0.0, 0.0, w, h)
     area = PrintArea("part1", ((0.0, 0.0), (w, 0.0), (w, h), (0.0, h)), bbox, ())
     return Scheme(0, True, None, (w, h), (Part("part1", bbox, (path,)),), (Place("place1", "Деталь 1", "part1", (area,)),))
+
+
+class StubFetcher:
+    def __init__(self, pages=None):
+        self.pages = dict(pages or {})
+        self.calls = []
+
+    async def get_page(self, product_id: str) -> str:
+        self.calls.append(product_id)
+        if product_id in self.pages:
+            return self.pages[product_id]
+        if product_id in PAGES:
+            return page_html(product_id)
+        raise ProductNotFound("Товар не найден на gifts.ru")
