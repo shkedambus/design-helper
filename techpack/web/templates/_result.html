@@ -1,0 +1,7 @@
+{% if error %}
+<p class="error">{{ error }}</p>
+{% else %}
+{% for w in warnings %}<p class="warning">{{ w }}</p>{% endfor %}
+<a class="download" href="/download/{{ token }}">Скачать PDF</a>
+<img class="preview" alt="Превью техпака" src="data:image/png;base64,{{ preview }}">
+{% endif %}

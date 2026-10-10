@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block title %}{{ product.article }} — Техпак{% endblock %}
+{% block content %}
+<h1>{{ product.name }}</h1>
+<p class="muted">Артикул {{ product.article }}</p>
+{% if product.schemes|length > 1 %}
+<nav class="schemes">
+  {% for s in product.schemes %}
+    {% if s.usable %}
+      <a href="/product/{{ product.id }}?scheme={{ s.index }}"{% if s.index == scheme.index %} aria-current="page"{% endif %}>Схема {{ s.index + 1 }}</a>
+    {% else %}
+      <span class="muted">Схема {{ s.index + 1 }} не подходит: {{ s.reason }}</span>
+    {% endif %}
+  {% endfor %}
+</nav>
+{% endif %}
+<form hx-post="/build" hx-target="#result" class="choose">
+  <input type="hidden" name="pid" value="{{ product.id }}">
+  <input type="hidden" name="scheme" value="{{ scheme.index }}">
+  <section class="scheme-view">
+    {{ scheme_svg(scheme) }}
+    <p class="muted">Кликните по области на схеме или выберите её в списке справа.</p>
+  </section>
+  <section class="controls">
+    <fieldset>
+      <legend>Главная грань (место нанесения)</legend>
+      {% for place in scheme.places %}{% set first_place = loop.first %}
+      <div class="place">
+        <strong>{{ place.name }}</strong>
+        {% for area in place.areas %}
+        <label><input type="radio" name="area" value="{{ place.id }}:{{ loop.index0 }}"{% if first_place and loop.first %} checked{% endif %}> {{ area.label() }}</label>
+        {% endfor %}
+      </div>
+      {% endfor %}
+    </fieldset>
+    <label>Цвет изделия
+      <select name="color" hx-get="/variants" hx-target="#variants" hx-trigger="change">
+        {% for c in colors %}<option value="{{ c }}"{% if c == color %} selected{% endif %}>{{ c }}</option>{% endfor %}
+        <option value="default"{% if color == "default" %} selected{% endif %}>другой (правило default)</option>
+      </select>
+    </label>
+    <fieldset id="variants">{% include "_variants.html" %}</fieldset>
+    <fieldset class="size">
+      <legend>Размер щита, мм</legend>
+      <label>Ширина <input name="width" inputmode="decimal" placeholder="авто"></label>
+      <label>Высота <input name="height" inputmode="decimal" value="20"></label>
+    </fieldset>
+    <button type="submit">Собрать техпак</button>
+  </section>
+</form>
+<section id="result" aria-live="polite"></section>
+{% endblock %}

@@ -1,0 +1,4 @@
+<legend>Вариант щита</legend>
+{% for vid, v in variants %}
+<label><input type="radio" name="variant" value="{{ vid }}"{% if loop.first %} checked{% endif %}> {{ v.title }}</label>
+{% endfor %}

@@ -32,4 +32,6 @@ asyncio_mode = "auto"
 filterwarnings = [
   # шум SWIG-обёрток PyMuPDF на Python 3.14, к нашему коду не относится
   "ignore:builtin type .* has no __module__ attribute:DeprecationWarning",
+  # TestClient в тестах; приложение само использует httpx только для запросов к gifts.ru
+  "ignore:Using `httpx` with `starlette.testclient` is deprecated",
 ]

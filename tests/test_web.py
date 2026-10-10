@@ -1,0 +1,104 @@
+import re
+
+import pytest
+from fastapi.testclient import TestClient
+
+from techpack.core import BuildError
+from techpack.web.app import create_app, parse_mm
+from tests.helpers import StubFetcher
+
+
+@pytest.fixture
+def stub():
+    return StubFetcher()
+
+
+@pytest.fixture
+def client(assets, stub, tmp_path):
+    return TestClient(create_app(assets, stub, tmp_path / "builds"))
+
+
+def _build_form(**kw):
+    data = {"pid": "177480", "scheme": "0", "area": "place1:0", "color": "default",
+            "variant": "yellow", "width": "", "height": "20"}
+    data.update(kw)
+    return data
+
+
+def test_parse_mm_accepts_comma():
+    assert parse_mm("15,5") == 15.5
+    assert parse_mm(" 20 ") == 20.0
+    assert parse_mm("") is None and parse_mm(None) is None
+    with pytest.raises(BuildError, match="числом"):
+        parse_mm("abc")
+
+
+def test_index(client):
+    r = client.get("/")
+    assert r.status_code == 200 and "gifts.ru/id/177480" in r.text
+
+
+def test_analyze_rejects_foreign_url(client, stub):
+    r = client.post("/analyze", data={"url": "https://evil.example/id/1"})
+    assert r.status_code == 400 and "Нужна ссылка" in r.text
+    assert stub.calls == []
+
+
+def test_analyze_redirects_to_product_page(client):
+    r = client.post("/analyze", data={"url": "https://gifts.ru/id/177480"})
+    assert r.status_code == 200 and r.url.path == "/product/177480"
+    assert "сторона а" in r.text and "13996.00" in r.text
+    assert 'data-value="place1:0"' in r.text and 'value="place1:0"' in r.text
+    assert "n_177480_print1" not in r.text  # разметку gifts.ru не вставляем
+
+
+def test_product_without_scheme(client):
+    r = client.post("/analyze", data={"url": "https://gifts.ru/id/140000"})
+    assert r.status_code == 400 and "нет схемы" in r.text
+
+
+def test_generic_page_shows_message_not_500(client, stub):
+    stub.pages["999"] = "<html><head><title>Проект 111</title></head></html>"
+    r = client.post("/analyze", data={"url": "https://gifts.ru/id/999"})
+    assert r.status_code == 400 and "артикул" in r.text
+
+
+def test_set_lists_unusable_scheme(client):
+    r = client.get("/product/164402")
+    assert r.status_code == 200 and "не подходит" in r.text and "px" in r.text
+
+
+def test_variants_partial(client):
+    r = client.get("/variants", params={"color": "черный"})
+    assert "Белый (монохром)" in r.text and "Гравировка" in r.text
+    assert "Чёрный (монохром)" not in r.text
+
+
+def test_build_and_download(client):
+    r = client.post("/build", data=_build_form(height="15,5"))
+    assert r.status_code == 200 and "data:image/png;base64," in r.text
+    token = re.search(r"/download/([0-9a-f]{32})", r.text).group(1)
+    d = client.get(f"/download/{token}")
+    assert d.status_code == 200
+    assert d.headers["content-type"] == "application/pdf"
+    assert d.content.startswith(b"%PDF")
+    assert "filename*=utf-8''" in d.headers["content-disposition"]
+
+
+def test_build_rejects_disallowed_variant(client):
+    r = client.post("/build", data=_build_form(color="черный", variant="black"))
+    assert "недоступен" in r.text and "/download/" not in r.text
+
+
+def test_build_rejects_bad_size(client):
+    r = client.post("/build", data=_build_form(height="abc"))
+    assert "числом" in r.text
+
+
+@pytest.mark.parametrize("token", ["..%2F..%2Fetc%2Fpasswd", "0" * 32, "xyz"])
+def test_download_rejects_unknown_tokens(client, token):
+    assert client.get(f"/download/{token}").status_code == 404
+
+
+def test_health(client):
+    assert client.get("/health").json()["status"] == "ok"

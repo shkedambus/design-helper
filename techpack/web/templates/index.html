@@ -1,0 +1,10 @@
+{% extends "base.html" %}
+{% block content %}
+<h1>Новый техпак</h1>
+<form method="post" action="/analyze" class="url-form">
+  <label for="url">Ссылка на товар gifts.ru</label>
+  <input id="url" name="url" type="text" required placeholder="https://gifts.ru/id/177480" value="{{ url }}">
+  <button type="submit">Разобрать</button>
+</form>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% endblock %}
