@@ -74,6 +74,13 @@ def shield_size_mm(aspect: float, width_mm: float | None, height_mm: float | Non
     return (width_mm, width_mm / aspect)
 
 
+def default_shield_size_mm(aspect: float, area_w: float, area_h: float) -> tuple[float, float]:
+    """Размер, когда пользователь его не задал: 20 мм по высоте, но не больше области нанесения."""
+    w, h = shield_size_mm(aspect, None, None)
+    k = min(1.0, area_w / w, area_h / h)
+    return (w * k, h * k)
+
+
 def draw_shield(page: pymupdf.Page, geom: ShieldGeometry, rect: pymupdf.Rect, variant: Variant) -> None:
     def to_pt(p):
         return pymupdf.Point(rect.x0 + p[0] * rect.width, rect.y0 + p[1] * rect.height)

@@ -9,7 +9,7 @@ from techpack.scheme.parts import build_scheme
 from techpack.gifts.fetch import PageSource, product_id_from_url
 from techpack.gifts.parse import PageData, ParseError, parse_page
 from techpack.models import BuildResult, Choices, Product, Scheme
-from techpack.pdf.shield import ShieldGeometry, load_shield, shield_size_mm
+from techpack.pdf.shield import ShieldGeometry, default_shield_size_mm, load_shield, shield_size_mm
 from techpack.scheme.svg import parse_scheme
 from techpack.pdf.template import TemplateInfo, load_template
 
@@ -89,8 +89,12 @@ def build(product: Product, choices: Choices, assets: Assets) -> BuildResult:
             f"Вариант {choices.variant_id!r} недоступен для цвета изделия {choices.product_color or 'default'!r}"
         )
     variant = config.variants[choices.variant_id]
+    aspect = assets.shield.aspect
     try:
-        size = shield_size_mm(assets.shield.aspect, choices.width_mm, choices.height_mm)
+        if choices.width_mm is None and choices.height_mm is None:
+            size = default_shield_size_mm(aspect, area.bbox.width, area.bbox.height)
+        else:
+            size = shield_size_mm(aspect, choices.width_mm, choices.height_mm)
     except ValueError as e:
         raise BuildError(str(e)) from e
     return compose(assets.template, assets.shield, scheme, place, area, variant, size, assets.fonts)

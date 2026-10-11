@@ -14,7 +14,8 @@ from starlette.concurrency import run_in_threadpool
 from techpack.api import Assets, BuildError, NoScheme, analyze, build
 from techpack.gifts.fetch import FetchError, PageSource
 from techpack.gifts.parse import ParseError
-from techpack.models import Choices
+from techpack.models import Choices, PrintArea, fmt_mm
+from techpack.pdf.shield import default_shield_size_mm
 from techpack.web.builds import BuildStore
 
 _USER_ERRORS = (FetchError, ParseError, NoScheme)
@@ -48,6 +49,10 @@ def make_router(assets: Assets, fetcher: PageSource, builds: BuildStore, templat
     def variants(color: str) -> list:
         return [(vid, config.variants[vid]) for vid in config.variants_for(None if color == "default" else color)]
 
+    def shield_size(area: PrintArea) -> tuple[str, str]:
+        w, h = default_shield_size_mm(assets.shield.aspect, area.bbox.width, area.bbox.height)
+        return fmt_mm(w), fmt_mm(h)
+
     def error_page(request: Request, message: str, url: str = "", status_code: int = 400):
         return templates.TemplateResponse(
             request, "index.html", {"error": message, "url": url}, status_code=status_code
@@ -80,6 +85,8 @@ def make_router(assets: Assets, fetcher: PageSource, builds: BuildStore, templat
             "colors": config.colors(),
             "color": color,
             "variants": variants(color),
+            "aspect": f"{assets.shield.aspect:.4f}".rstrip("0").rstrip("."),
+            "shield_size": shield_size,
         })
 
     @router.get("/variants", response_class=HTMLResponse)

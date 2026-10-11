@@ -14,7 +14,7 @@
   {% endfor %}
 </nav>
 {% endif %}
-<form hx-post="/build" hx-target="#result" class="choose">
+<form hx-post="/build" hx-target="#result" class="choose" data-aspect="{{ aspect }}">
   <input type="hidden" name="pid" value="{{ product.id }}">
   <input type="hidden" name="scheme" value="{{ scheme.index }}">
   <section class="scheme-view">
@@ -28,7 +28,8 @@
       <div class="place">
         <strong>{{ place.name }}</strong>
         {% for area in place.areas %}
-        <label><input type="radio" name="area" value="{{ place.id }}:{{ loop.index0 }}"{% if first_place and loop.first %} checked{% endif %}> {{ area.label() }}</label>
+        {% set w, h = shield_size(area) %}
+        <label><input type="radio" name="area" value="{{ place.id }}:{{ loop.index0 }}" data-width="{{ w }}" data-height="{{ h }}"{% if first_place and loop.first %} checked{% endif %}> {{ area.label() }}</label>
         {% endfor %}
       </div>
       {% endfor %}
@@ -40,10 +41,12 @@
       </select>
     </label>
     <fieldset id="variants">{% include "_variants.html" %}</fieldset>
+    {% set w0, h0 = shield_size(scheme.places[0].areas[0]) %}
     <fieldset class="size">
       <legend>Размер щита, мм</legend>
-      <label>Ширина <input name="width" inputmode="decimal" placeholder="авто"></label>
-      <label>Высота <input name="height" inputmode="decimal" placeholder="20"></label>
+      <label>Ширина <input name="width" inputmode="decimal" placeholder="авто" value="{{ w0 }}"></label>
+      <label>Высота <input name="height" inputmode="decimal" placeholder="авто" value="{{ h0 }}"></label>
+      <p class="muted">При выборе области подставляется 20 мм, но не больше области. Пропорции щита сохраняются.</p>
     </fieldset>
     <button type="submit">Собрать техпак</button>
   </section>

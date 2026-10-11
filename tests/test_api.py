@@ -72,6 +72,22 @@ async def test_build_zippa(assets):
     assert result.pdf.startswith(b"%PDF")
 
 
+async def test_build_without_size_fits_shield_into_small_area(assets):
+    import pymupdf
+
+    flash = await analyze("https://gifts.ru/id/172889", StubFetcher(), assets.config)
+    result = build(flash, _choices(place_id="place1"), assets)  # область 10×15 мм
+    assert not any("больше области" in w for w in result.warnings)
+    assert pymupdf.open("pdf", result.pdf)[0].get_text().count("10 мм") == 2
+
+
+async def test_explicit_size_may_exceed_area_with_warning(assets):
+    flash = await analyze("https://gifts.ru/id/172889", StubFetcher(), assets.config)
+    result = build(flash, _choices(place_id="place1", height_mm=20), assets)
+    assert result.pdf.startswith(b"%PDF")
+    assert any("больше области" in w for w in result.warnings)
+
+
 @pytest.mark.parametrize("kw,message", [
     (dict(product_color="черный", variant_id="black"), "недоступен"),
     (dict(place_id="place9"), "место"),

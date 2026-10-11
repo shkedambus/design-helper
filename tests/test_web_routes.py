@@ -155,10 +155,19 @@ def test_health(client):
     assert client.get("/health").json()["status"] == "ok"
 
 
-def test_height_is_not_prefilled_so_width_alone_works(client):
-    r = client.get("/product/177480")
-    height_input = re.search(r'<input name="height"[^>]*>', r.text).group(0)
-    assert "value=" not in height_input and 'placeholder="20"' in height_input
+def test_size_inputs_are_prefilled_with_size_fitted_to_first_area(client):
+    r = client.get("/product/172889")  # первое место 10×15 мм
+    assert 'value="10"' in re.search(r'<input name="width"[^>]*>', r.text).group(0)
+    assert 'value="10"' in re.search(r'<input name="height"[^>]*>', r.text).group(0)
+    assert 'data-aspect="1"' in r.text
+
+
+def test_each_area_carries_its_fitted_shield_size(client):
+    r = client.get("/product/165000")
+    ribbon = re.search(r'<input type="radio" name="area" value="place3:0"[^>]*>', r.text).group(0)
+    assert 'data-width="15"' in ribbon and 'data-height="15"' in ribbon
+    lid = re.search(r'<input type="radio" name="area" value="place1:0"[^>]*>', r.text).group(0)
+    assert 'data-width="20"' in lid and 'data-height="20"' in lid
 
 
 async def test_builds_are_serialized(assets, tmp_path, monkeypatch):

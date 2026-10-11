@@ -1,7 +1,7 @@
 import pymupdf
 import pytest
 
-from techpack.pdf.shield import ShieldError, draw_shield, load_shield, shield_size_mm
+from techpack.pdf.shield import ShieldError, default_shield_size_mm, draw_shield, load_shield, shield_size_mm
 
 
 def test_size_from_height_only():
@@ -19,6 +19,17 @@ def test_size_fits_box_and_keeps_aspect():
 
 def test_default_size():
     assert shield_size_mm(1.0, None, None) == (20.0, 20.0)
+
+
+@pytest.mark.parametrize("aspect,area,expected", [
+    (1.0, (80, 110), (20, 20)),  # большая область — обычные 20 мм
+    (1.0, (15, 40), (15, 15)),
+    (1.0, (30, 10), (10, 10)),
+    (0.8, (100, 100), (16, 20)),
+    (0.8, (12, 100), (12, 15)),
+])
+def test_default_size_fits_area(aspect, area, expected):
+    assert default_shield_size_mm(aspect, *area) == pytest.approx(expected)
 
 
 @pytest.mark.parametrize("w,h", [(0, None), (None, -5), (10, 0)])

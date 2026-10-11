@@ -18,7 +18,7 @@ AI/ML не используется: только разбор данных gift
 
 ```bash
 uv sync                      # зависимости (Python ≥3.12, локально 3.14)
-uv run pytest -q             # ~139 тестов, без сети, ~3 с
+uv run pytest -q             # ~147 тестов, без сети, ~3 с
 uv run uvicorn techpack.web.app:create_app_from_env --factory --reload   # http://localhost:8000
 docker compose up --build -d # то же в Docker (тома: config/, template/, assets/fonts/, cache/)
 ```
@@ -101,7 +101,7 @@ Docker на этой машине — OrbStack. Если демон не отв�
 - `template/template.pdf` и `example.pdf` не в git: это фирменные файлы, решение за владельцем.
 - **Слои в PDF (OCG).** Сейчас слоёв нет. В одноразовом примере `~/Desktop/techpack_layers_test.pdf` сделаны слои «Шаблон», «Макет», «Щит Т-Банка», «Размеры щита». Ждём проверки: превратит ли Illustrator их в свои слои. Если нет, запасные пути — SVG рядом с PDF или скрипт для Illustrator.
 - **Редизайн интерфейса.** План пользователя: функциональные требования → Claude Design → навык Impeccable → Hero UI kit. Hero UI — это React + Tailwind, значит нужен новый фронтенд и JSON-эндпоинты поверх того же ядра.
-- **Не проверено вручную:** клик по области на схеме в браузере (JS) и редактируемость PDF в Illustrator.
+- **Не проверено вручную:** редактируемость PDF в Illustrator. JS страницы товара (клик по области, подстановка размера щита, связь ширины и высоты) проверен в headless Chrome через Playwright (`uv run --with playwright`, `channel="chrome"`) 2026-10-11; автотестов на JS нет.
 - В шапке PDF остаётся «Арт. 44420» из шаблона. Шапка вне MVP.
 
 ## Сознательные решения по итогам ревью
