@@ -61,3 +61,15 @@ def test_cmyk_out_of_range_is_error(tmp_path):
 def test_broken_yaml_is_error(tmp_path):
     with pytest.raises(ConfigError):
         load_config(_write(tmp_path, "variants: [unclosed"))
+
+
+def test_empty_variant_list_for_color_is_error(tmp_path):
+    with pytest.raises(ConfigError, match="черный"):
+        load_config(_write(tmp_path, VARIANT % 100 + "rules:\n  черный: []\n  default: [yellow]\n"))
+
+
+def test_more_than_four_swatches_is_error(tmp_path):
+    swatch = '{cmyk: [0, 0, 0, 0], label: ["W"]}'
+    text = VARIANT.replace("swatches: [", "swatches: [" + (swatch + ", ") * 4)
+    with pytest.raises(ConfigError, match="4"):
+        load_config(_write(tmp_path, text % 100 + "rules:\n  default: [yellow]\n"))

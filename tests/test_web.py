@@ -33,6 +33,12 @@ def test_parse_mm_accepts_comma():
         parse_mm("abc")
 
 
+@pytest.mark.parametrize("value", ["nan", "inf", "-inf", "1e999"])
+def test_parse_mm_rejects_non_finite(value):
+    with pytest.raises(BuildError, match="числом"):
+        parse_mm(value)
+
+
 def test_index(client):
     r = client.get("/")
     assert r.status_code == 200 and "gifts.ru/id/177480" in r.text
@@ -95,9 +101,53 @@ def test_build_rejects_bad_size(client):
     assert "числом" in r.text
 
 
+@pytest.mark.parametrize("field,value", [("scheme", "abc"), ("scheme", ""), ("variant", None), ("pid", None)])
+def test_broken_build_form_shows_error(client, field, value):
+    form = _build_form()
+    if value is None:
+        del form[field]
+    else:
+        form[field] = value
+    r = client.post("/build", data=form)
+    assert r.status_code == 200 and 'class="error"' in r.text
+
+
+def test_old_builds_are_removed(client, tmp_path):
+    import os
+    import time
+
+    builds = tmp_path / "builds"
+    old, fresh = builds / f"{'a' * 32}__old.pdf", builds / f"{'b' * 32}__fresh.pdf"
+    old.write_bytes(b"%PDF")
+    fresh.write_bytes(b"%PDF")
+    two_hours_ago = time.time() - 2 * 3600
+    os.utime(old, (two_hours_ago, two_hours_ago))
+    r = client.post("/build", data=_build_form())
+    assert "/download/" in r.text
+    assert not old.exists() and fresh.exists()
+
+
 @pytest.mark.parametrize("token", ["..%2F..%2Fetc%2Fpasswd", "0" * 32, "xyz"])
 def test_download_rejects_unknown_tokens(client, token):
     assert client.get(f"/download/{token}").status_code == 404
+
+
+@pytest.mark.parametrize("token", ["0" * 32, "xyz"])
+def test_unknown_download_explains_what_to_do(client, token):
+    assert "Соберите техпак заново" in client.get(f"/download/{token}").text
+
+
+def test_download_older_than_hour_is_expired(client, tmp_path):
+    import os
+    import time
+
+    r = client.post("/build", data=_build_form())
+    token = re.search(r"/download/([0-9a-f]{32})", r.text).group(1)
+    (pdf,) = (tmp_path / "builds").glob(f"{token}__*.pdf")
+    two_hours_ago = time.time() - 2 * 3600
+    os.utime(pdf, (two_hours_ago, two_hours_ago))
+    d = client.get(f"/download/{token}")
+    assert d.status_code == 404 and "устарела" in d.text and "text/html" in d.headers["content-type"]
 
 
 def test_health(client):

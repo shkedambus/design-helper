@@ -82,3 +82,20 @@ async def test_build_zippa(assets):
 async def test_build_rejects_bad_choices(assets, kw, message):
     with pytest.raises(BuildError, match=message):
         build(await _zippa(assets.config), _choices(**kw), assets)
+
+
+async def test_unparsed_page_is_dropped_from_cache(config, tmp_path):
+    import httpx
+    from aiolimiter import AsyncLimiter
+
+    from techpack.gifts.fetch import Fetcher
+
+    page = "<html><head><title>Товар снят с продажи</title></head></html>"
+    fetcher = Fetcher(
+        tmp_path,
+        client=httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(200, text=page))),
+        limiter=AsyncLimiter(1000, 1),
+    )
+    with pytest.raises(ParseError):
+        await analyze("https://gifts.ru/id/9", fetcher, config)
+    assert not (tmp_path / "pages" / "9.html").exists()

@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 
 from techpack.faces import build_scheme
@@ -8,7 +9,7 @@ from techpack.svgscheme import parse_scheme
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
-TEMPLATE = ROOT / "template" / "template.pdf"
+TEMPLATE = Path(os.environ.get("TECHPACK_TEMPLATE", ROOT / "template" / "template.pdf"))
 CONFIG = ROOT / "config" / "techpack.yaml"
 
 GIFTS = FIXTURES / "gifts"
@@ -53,3 +54,6 @@ class StubFetcher:
         if product_id in PAGES:
             return page_html(product_id)
         raise ProductNotFound("Товар не найден на gifts.ru")
+
+    def forget(self, product_id: str) -> None:
+        self.pages.pop(product_id, None)

@@ -22,3 +22,5 @@ uv sync
 uv run pytest
 uv run uvicorn techpack.web.app:create_app_from_env --factory --reload
 ```
+
+Без `template/template.pdf` тесты PDF пропускаются. В CI запускайте `TECHPACK_REQUIRE_TEMPLATE=1 uv run pytest`: тогда отсутствие шаблона роняет тесты.

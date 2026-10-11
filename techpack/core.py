@@ -7,7 +7,7 @@ from techpack.compose import Fonts, compose, resolve_fonts
 from techpack.config import Config, load_config, normalize_color
 from techpack.faces import build_scheme
 from techpack.gifts.fetch import PageSource, product_id_from_url
-from techpack.gifts.parse import PageData, parse_page
+from techpack.gifts.parse import PageData, ParseError, parse_page
 from techpack.models import BuildResult, Choices, Product, Scheme
 from techpack.shield import shield_size_mm
 from techpack.svgscheme import parse_scheme
@@ -53,7 +53,12 @@ def product_from_page(page: PageData, config: Config) -> Product:
 async def analyze(url: str, fetcher: PageSource, config: Config) -> Product:
     product_id = product_id_from_url(url)
     html_text = await fetcher.get_page(product_id)
-    product = product_from_page(parse_page(product_id, html_text), config)
+    try:
+        page = parse_page(product_id, html_text)
+    except ParseError:
+        fetcher.forget(product_id)  # заглушку снятого товара не держим в кэше сутки
+        raise
+    product = product_from_page(page, config)
     if not product.schemes:
         raise NoScheme("У товара нет схемы нанесения")
     if not any(s.usable for s in product.schemes):

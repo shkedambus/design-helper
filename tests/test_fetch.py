@@ -99,3 +99,92 @@ async def test_non_digit_id_is_rejected(tmp_path):
     with pytest.raises(InvalidUrl):
         await fetcher.get_page("../etc")
     assert calls == []
+
+
+def test_product_id_rejects_non_ascii_digits():
+    with pytest.raises(InvalidUrl):
+        product_id_from_url("https://gifts.ru/id/١٢٣")
+
+
+async def test_non_ascii_digit_id_is_rejected(tmp_path):
+    fetcher, calls, _ = make_fetcher(tmp_path, lambda r, n: httpx.Response(200, text="ok"))
+    with pytest.raises(InvalidUrl):
+        await fetcher.get_page("١٢٣")
+    assert calls == []
+
+
+async def test_5xx_after_retries_is_unavailable_not_rate_limited(tmp_path):
+    fetcher, calls, _ = make_fetcher(tmp_path, lambda r, n: httpx.Response(503))
+    with pytest.raises(FetchError, match="недоступен") as info:
+        await fetcher.get_page("1")
+    assert not isinstance(info.value, RateLimited)
+    assert len(calls) == 4
+
+
+async def test_forget_drops_cached_page(tmp_path):
+    fetcher, calls, _ = make_fetcher(tmp_path, lambda r, n: httpx.Response(200, text="ok"))
+    await fetcher.get_page("1")
+    fetcher.forget("1")
+    await fetcher.get_page("1")
+    assert len(calls) == 2
+
+
+HOUR = 3600
+
+
+def _age(path, seconds):
+    import os
+    import time
+
+    t = time.time() - seconds
+    os.utime(path, (t, t))
+
+
+def _cache_page(tmp_path, pid, text, age_s):
+    path = tmp_path / "pages" / f"{pid}.html"
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    _age(path, age_s)
+    return path
+
+
+async def test_page_older_than_hour_is_refetched(tmp_path):
+    _cache_page(tmp_path, "1", "old", 2 * HOUR)
+    fetcher, calls, _ = make_fetcher(tmp_path, lambda r, n: httpx.Response(200, text="new"))
+    assert await fetcher.get_page("1") == "new"
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize("fail", [
+    lambda r: httpx.Response(429),
+    lambda r: httpx.Response(503),
+    lambda r: (_ for _ in ()).throw(httpx.ReadTimeout("timeout", request=r)),
+])
+async def test_stale_page_is_served_at_once_when_gifts_fails(tmp_path, fail):
+    _cache_page(tmp_path, "1", "old", 2 * HOUR)
+    fetcher, calls, sleeps = make_fetcher(tmp_path, lambda r, n: fail(r))
+    assert await fetcher.get_page("1") == "old"
+    assert len(calls) == 1 and sleeps == []  # копия есть — не ждём ретраев
+
+
+async def test_page_older_than_day_is_not_served(tmp_path):
+    _cache_page(tmp_path, "1", "old", 25 * HOUR)
+    fetcher, _, _ = make_fetcher(tmp_path, lambda r, n: httpx.Response(429))
+    with pytest.raises(RateLimited):
+        await fetcher.get_page("1")
+
+
+async def test_404_drops_stale_page(tmp_path):
+    path = _cache_page(tmp_path, "1", "old", 2 * HOUR)
+    fetcher, _, _ = make_fetcher(tmp_path, lambda r, n: httpx.Response(404))
+    with pytest.raises(ProductNotFound):
+        await fetcher.get_page("1")
+    assert not path.exists()
+
+
+async def test_pages_older_than_day_are_swept_on_write(tmp_path):
+    dead = _cache_page(tmp_path, "2", "dead", 25 * HOUR)
+    stale = _cache_page(tmp_path, "3", "stale", 2 * HOUR)
+    fetcher, _, _ = make_fetcher(tmp_path, lambda r, n: httpx.Response(200, text="ok"))
+    await fetcher.get_page("1")
+    assert not dead.exists() and stale.exists()

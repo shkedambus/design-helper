@@ -1,14 +1,16 @@
 from __future__ import annotations
 
 import base64
+import math
 import os
 import re
 import threading
+import time
 import uuid
 from pathlib import Path
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, RedirectResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
@@ -22,6 +24,8 @@ from techpack.web.render import scheme_svg
 HERE = Path(__file__).parent
 _TOKEN_RE = re.compile(r"^[0-9a-f]{32}$")
 _USER_ERRORS = (FetchError, ParseError, NoScheme)
+BUILDS_TTL_S = 3600
+_DOWNLOAD_EXPIRED = "Ссылка на PDF устарела: готовые файлы хранятся 1 час. Соберите техпак заново."
 
 
 _BUILD_LOCK = threading.Lock()
@@ -37,9 +41,22 @@ def parse_mm(value: str | None) -> float | None:
     if value is None or not value.strip():
         return None
     try:
-        return float(value.strip().replace(",", "."))
+        number = float(value.strip().replace(",", "."))
     except ValueError:
-        raise BuildError(f"Размер щита должен быть числом в мм, получено {value!r}") from None
+        number = math.nan
+    if not math.isfinite(number):
+        raise BuildError(f"Размер щита должен быть числом в мм, получено {value!r}")
+    return number
+
+
+def remove_old_builds(builds_dir: Path, ttl_s: float = BUILDS_TTL_S) -> None:
+    cutoff = time.time() - ttl_s
+    for path in builds_dir.glob("*.pdf"):
+        try:
+            if path.stat().st_mtime < cutoff:
+                path.unlink()
+        except FileNotFoundError:  # параллельная сборка уже удалила
+            pass
 
 
 def create_app(assets: Assets, fetcher: PageSource, builds_dir: Path) -> FastAPI:
@@ -54,8 +71,10 @@ def create_app(assets: Assets, fetcher: PageSource, builds_dir: Path) -> FastAPI
     def variants(color: str) -> list:
         return [(vid, config.variants[vid]) for vid in config.variants_for(None if color == "default" else color)]
 
-    def error_page(request: Request, message: str, url: str = ""):
-        return templates.TemplateResponse(request, "index.html", {"error": message, "url": url}, status_code=400)
+    def error_page(request: Request, message: str, url: str = "", status_code: int = 400):
+        return templates.TemplateResponse(
+            request, "index.html", {"error": message, "url": url}, status_code=status_code
+        )
 
     @app.get("/", response_class=HTMLResponse)
     async def index(request: Request):
@@ -93,20 +112,23 @@ def create_app(assets: Assets, fetcher: PageSource, builds_dir: Path) -> FastAPI
     @app.post("/build", response_class=HTMLResponse)
     async def do_build(
         request: Request,
-        pid: str = Form(...),
-        scheme: int = Form(...),
+        # поля необязательные: на ответ 422 htmx ничего не показывает, ошибку отдаём в блок результата
+        pid: str = Form(""),
+        scheme: str = Form(""),
         area: str = Form(""),
         color: str = Form("default"),
-        variant: str = Form(...),
+        variant: str = Form(""),
         width: str = Form(""),
         height: str = Form(""),
     ):
         try:
+            if not pid or not scheme.isascii() or not scheme.isdigit() or not variant:
+                raise BuildError("Форма сборки повреждена, обновите страницу")
             place_id, _, area_index = area.partition(":")
             if not area_index.isdigit():
                 raise BuildError("Выберите место нанесения на схеме")
             choices = Choices(
-                scheme_index=scheme,
+                scheme_index=int(scheme),
                 place_id=place_id,
                 area_index=int(area_index),
                 product_color=None if color == "default" else color,
@@ -118,6 +140,7 @@ def create_app(assets: Assets, fetcher: PageSource, builds_dir: Path) -> FastAPI
             result = await run_in_threadpool(_serialized_build, product, choices, assets)
         except (BuildError, *_USER_ERRORS) as e:
             return templates.TemplateResponse(request, "_result.html", {"error": str(e)})
+        remove_old_builds(builds_dir)
         token = uuid.uuid4().hex
         article = re.sub(r"[^\w.-]", "_", product.article)
         (builds_dir / f"{token}__{article}.pdf").write_bytes(result.pdf)
@@ -129,12 +152,11 @@ def create_app(assets: Assets, fetcher: PageSource, builds_dir: Path) -> FastAPI
         })
 
     @app.get("/download/{token}")
-    async def download(token: str):
-        if not _TOKEN_RE.match(token):
-            return JSONResponse({"detail": "not found"}, status_code=404)
-        files = sorted(builds_dir.glob(f"{token}__*.pdf"))
-        if not files:
-            return JSONResponse({"detail": "not found"}, status_code=404)
+    async def download(request: Request, token: str):
+        files = sorted(builds_dir.glob(f"{token}__*.pdf")) if _TOKEN_RE.match(token) else []
+        # очистка ленивая, поэтому файл старше часа мог ещё не удалиться — срок проверяем сами
+        if not files or time.time() - files[0].stat().st_mtime > BUILDS_TTL_S:
+            return error_page(request, _DOWNLOAD_EXPIRED, status_code=404)
         article = files[0].stem.split("__", 1)[1]
         return FileResponse(files[0], media_type="application/pdf", filename=f"Техпак_{article}.pdf")
 
