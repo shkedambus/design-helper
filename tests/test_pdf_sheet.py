@@ -1,8 +1,8 @@
 import pymupdf
 import pytest
 
-from techpack.compose import compose, plan_layout, resolve_fonts
-from techpack.template import PT_PER_MM
+from techpack.pdf.sheet import compose, plan_layout, resolve_fonts
+from techpack.pdf.template import PT_PER_MM
 from tests.helpers import TEMPLATE, box_scheme, scheme_for
 
 

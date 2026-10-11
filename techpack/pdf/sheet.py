@@ -7,9 +7,9 @@ import pymupdf
 
 from techpack.config import Swatch, Variant
 from techpack.models import BBox, BuildResult, Part, Place, Point, PrintArea, Scheme, fmt_mm
-from techpack.pdfdraw import trace
-from techpack.shield import draw_shield
-from techpack.template import (
+from techpack.pdf.draw import trace
+from techpack.pdf.shield import draw_shield
+from techpack.pdf.template import (
     PT_PER_MM, SWATCH_FONT_SIZE, SWATCH_RADIUS, SWATCH_SIZE, SWATCH_STEP_X,
     SWATCH_TEXT_BASELINES, SWATCH_TEXT_DX, SWATCH_TOP_GAP, TemplateInfo, prepare_page,
 )

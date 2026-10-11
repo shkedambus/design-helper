@@ -4,7 +4,7 @@ from collections import Counter
 from dataclasses import replace
 
 from techpack.models import BBox, Method, Part, PathMM, Place, PrintArea, Scheme
-from techpack.svgscheme import RawScheme
+from techpack.scheme.svg import RawScheme
 
 PART_TOLERANCE_MM = 0.5
 

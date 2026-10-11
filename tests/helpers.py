@@ -1,11 +1,11 @@
 import os
 from pathlib import Path
 
-from techpack.faces import build_scheme
+from techpack.scheme.parts import build_scheme
 from techpack.gifts.fetch import ProductNotFound
 from techpack.gifts.parse import parse_page
 from techpack.models import BBox, Part, Place, PrintArea, Scheme
-from techpack.svgscheme import parse_scheme
+from techpack.scheme.svg import parse_scheme
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"

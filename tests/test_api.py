@@ -1,7 +1,7 @@
 import pytest
 
 from techpack.config import Config
-from techpack.core import BuildError, NoScheme, analyze, build
+from techpack.api import BuildError, NoScheme, analyze, build
 from techpack.gifts.fetch import InvalidUrl
 from techpack.gifts.parse import ParseError
 from techpack.models import Choices

@@ -3,8 +3,8 @@ import os
 import pytest
 
 from techpack.config import load_config
-from techpack.core import load_assets
-from techpack.template import load_template
+from techpack.api import load_assets
+from techpack.pdf.template import load_template
 from tests.helpers import CONFIG, TEMPLATE
 
 

@@ -1,7 +1,7 @@
 import pymupdf
 import pytest
 
-from techpack.template import TemplateError, load_template, prepare_page
+from techpack.pdf.template import TemplateError, load_template, prepare_page
 
 
 def test_anchors_and_zone(template_info):

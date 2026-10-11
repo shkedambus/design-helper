@@ -28,22 +28,29 @@ Docker на этой машине — OrbStack. Если демон не отв�
 ## Архитектура
 
 Ядро не общается с пользователем напрямую. Наружу оно отдаёт две функции:
-- `core.analyze(url) -> Product`;
-- `core.build(product, choices) -> BuildResult`.
+- `api.analyze(url) -> Product`;
+- `api.build(product, choices) -> BuildResult`.
 
 Веб-слой — тонкая оболочка над ними.
 
 | Модуль | Что делает |
 |---|---|
+| `techpack/api.py` | две внешние функции ядра: `analyze` и `build` |
+| `techpack/models.py` | структуры данных: `Product`, `Scheme`, `Part`, `Place`, `PrintArea`, `Choices`, `BuildResult` |
 | `techpack/gifts/fetch.py` | загрузка страницы: только `gifts.ru/id/<цифры>`, лимит 1 запрос / 2 с, 3 ретрая с backoff, дисковый кэш страниц: свежая 1 ч, при 429/5xx/таймауте отдаётся копия до суток без ретраев, старше суток удаляется при записи новой страницы |
 | `techpack/gifts/parse.py` | HTML → `PageData`: артикул и цвет из `<title>`, SVG-схемы, кнопки мест (`data-name`, `data-drawtypeids`), названия методов |
-| `techpack/svgscheme.py` | SVG → контуры и полигоны областей в мм; кривые областей сэмплируются |
-| `techpack/faces.py` | разбиение на детали (union-find по bbox, допуск 0,5 мм), места нанесения, имена деталей |
-| `techpack/template.py` | опорные точки шаблона, геометрия щита из заглушки, плашка шапки, очистка заглушек (redaction) |
-| `techpack/shield.py`, `pdfdraw.py` | размер щита, отрисовка в CMYK (вырезанная «Т» — even-odd) |
-| `techpack/compose.py` | сборка листа: раскладка, рост листа, деталь, щит, размеры, подписи, плашки, превью |
+| `techpack/scheme/svg.py` | SVG → контуры и полигоны областей в мм; кривые областей сэмплируются |
+| `techpack/scheme/parts.py` | разбиение на детали (union-find по bbox, допуск 0,5 мм), места нанесения, имена деталей |
+| `techpack/pdf/template.py` | опорные точки шаблона, геометрия щита из заглушки, плашка шапки, очистка заглушек (redaction) |
+| `techpack/pdf/sheet.py` | сборка листа (`compose`): раскладка, рост листа, деталь, щит, размеры, подписи, плашки, превью |
+| `techpack/pdf/shield.py`, `pdf/draw.py` | размер щита, отрисовка в CMYK (вырезанная «Т» — even-odd) |
 | `techpack/config.py` | `config/techpack.yaml`: варианты щита и правила «цвет изделия → варианты» (pydantic) |
-| `techpack/web/` | FastAPI + Jinja2 + htmx (без сборки фронтенда), `render.py` пересобирает SVG схемы для браузера |
+| `techpack/web/app.py` | создание FastAPI-приложения, настройки из окружения (`create_app_from_env`) |
+| `techpack/web/routes.py` | все HTTP-маршруты и разбор формы сборки; Jinja2 + htmx без сборки фронтенда |
+| `techpack/web/builds.py` | хранение готовых PDF: сохранить, найти по токену, удалить старше 1 ч |
+| `techpack/web/render.py` | пересборка SVG схемы для браузера |
+
+Тесты названы по модулю: `tests/test_<пакет>_<модуль>.py`, например `test_pdf_sheet.py`, `test_web_routes.py`.
 
 ## Что важно знать о данных gifts.ru
 

@@ -2,7 +2,7 @@ import pytest
 
 from techpack.gifts.parse import parse_page
 from techpack.models import BBox
-from techpack.svgscheme import parse_scheme
+from techpack.scheme.svg import parse_scheme
 from tests.helpers import page_html
 
 

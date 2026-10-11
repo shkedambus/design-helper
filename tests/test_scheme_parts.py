@@ -1,5 +1,5 @@
-from techpack.faces import build_scheme
-from techpack.svgscheme import RawScheme
+from techpack.scheme.parts import build_scheme
+from techpack.scheme.svg import RawScheme
 from tests.helpers import scheme_for, square
 
 

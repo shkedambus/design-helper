@@ -64,7 +64,9 @@ class Fetcher:
         self.pages_dir = Path(cache_dir) / "pages"
         self.pages_dir.mkdir(parents=True, exist_ok=True)
         self.client = client or httpx.AsyncClient(
-            timeout=20.0, follow_redirects=True, headers={"User-Agent": USER_AGENT}
+            timeout=20.0,
+            follow_redirects=True,
+            headers={"User-Agent": USER_AGENT},
         )
         self.limiter = limiter or AsyncLimiter(1, 2)
         self.ttl_s = ttl_s

@@ -3,8 +3,8 @@ from __future__ import annotations
 import pymupdf
 
 from techpack.config import Variant
-from techpack.pdfdraw import trace
-from techpack.template import ShieldGeometry
+from techpack.pdf.draw import trace
+from techpack.pdf.template import ShieldGeometry
 
 DEFAULT_HEIGHT_MM = 20.0
 WHITE_OUTLINE = (0, 0, 0, 0.3)

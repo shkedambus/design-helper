@@ -3,15 +3,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from pathlib import Path
 
-from techpack.compose import Fonts, compose, resolve_fonts
+from techpack.pdf.sheet import Fonts, compose, resolve_fonts
 from techpack.config import Config, load_config, normalize_color
-from techpack.faces import build_scheme
+from techpack.scheme.parts import build_scheme
 from techpack.gifts.fetch import PageSource, product_id_from_url
 from techpack.gifts.parse import PageData, ParseError, parse_page
 from techpack.models import BuildResult, Choices, Product, Scheme
-from techpack.shield import shield_size_mm
-from techpack.svgscheme import parse_scheme
-from techpack.template import TemplateInfo, load_template
+from techpack.pdf.shield import shield_size_mm
+from techpack.scheme.svg import parse_scheme
+from techpack.pdf.template import TemplateInfo, load_template
 
 
 class NoScheme(Exception):

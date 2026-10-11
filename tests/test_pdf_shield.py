@@ -1,7 +1,7 @@
 import pymupdf
 import pytest
 
-from techpack.shield import draw_shield, shield_size_mm
+from techpack.pdf.shield import draw_shield, shield_size_mm
 
 
 def test_size_from_height_only():

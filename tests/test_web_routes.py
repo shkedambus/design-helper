@@ -3,8 +3,9 @@ import re
 import pytest
 from fastapi.testclient import TestClient
 
-from techpack.core import BuildError
-from techpack.web.app import create_app, parse_mm
+from techpack.api import BuildError
+from techpack.web.app import create_app
+from techpack.web.routes import parse_mm
 from tests.helpers import StubFetcher
 
 
@@ -166,7 +167,7 @@ async def test_builds_are_serialized(assets, tmp_path, monkeypatch):
 
     import httpx
 
-    import techpack.web.app as web
+    import techpack.web.routes as web
 
     active = {"now": 0, "max": 0}
     real_build = web.build
