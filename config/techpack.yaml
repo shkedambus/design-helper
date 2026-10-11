@@ -23,7 +23,7 @@ variants:
       - {cmyk: [50, 50, 50, 100], label: ["CMYK 50/50/50/100", "Pantone Black 6 C"]}
   engraving:
     title: "Гравировка"
-    shield: {cmyk: [0, 0, 0, 60]}   # цвет только для отображения
+    shield: {cmyk: [0, 0, 0, 100]}   # цвет только для отображения
     letter: knockout
     swatches:
       - {cmyk: [0, 0, 0, 100], label: ["Гравировка"]}
