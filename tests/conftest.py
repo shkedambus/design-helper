@@ -5,7 +5,8 @@ import pytest
 from techpack.config import load_config
 from techpack.api import load_assets
 from techpack.pdf.template import load_template
-from tests.helpers import CONFIG, TEMPLATE
+from techpack.pdf.shield import load_shield
+from tests.helpers import CONFIG, SHIELD, TEMPLATE
 
 
 def _no_template():
@@ -37,4 +38,9 @@ def template_info():
 def assets(tmp_path):
     if not TEMPLATE.exists():
         _no_template()
-    return load_assets(CONFIG, TEMPLATE, tmp_path / "fonts")
+    return load_assets(CONFIG, TEMPLATE, tmp_path / "fonts", SHIELD)
+
+
+@pytest.fixture
+def shield():
+    return load_shield(SHIELD)

@@ -5,8 +5,6 @@ from pathlib import Path
 
 import pymupdf
 
-from techpack.models import PathMM, Point
-
 PT_PER_MM = 72 / 25.4
 ZONE_PAD = 10.0
 MAKET_TEXT = "Макет"
@@ -27,53 +25,12 @@ class TemplateError(Exception):
 
 
 @dataclass(frozen=True)
-class ShieldGeometry:
-    aspect: float  # ширина / высота
-    shield: PathMM  # координаты 0..1 внутри bbox щита
-    letter: PathMM
-
-
-@dataclass(frozen=True)
 class TemplateInfo:
     path: Path
     page_size: tuple[float, float]
-    zone: pymupdf.Rect
+    zone: pymupdf.Rect  # зона макета: всё внутри стирается и рисуется заново
     footer_label: pymupdf.Rect
-    placeholder: pymupdf.Rect
-    shield: ShieldGeometry
     header_band: pymupdf.Rect | None  # плашка шапки на всю ширину; дотягивается при росте листа
-
-
-def _items_to_path(items, rect: pymupdf.Rect) -> PathMM:
-    def norm(p) -> Point:
-        return ((p.x - rect.x0) / rect.width, (p.y - rect.y0) / rect.height)
-
-    out: list[tuple] = []
-    cur = None
-    for item in items:
-        kind = item[0]
-        if kind == "l":
-            p1, p2 = item[1], item[2]
-            if cur is None or cur != p1:
-                out.append(("M", norm(p1)))
-            out.append(("L", norm(p2)))
-            cur = p2
-        elif kind == "c":
-            p1, c1, c2, p2 = item[1], item[2], item[3], item[4]
-            if cur is None or cur != p1:
-                out.append(("M", norm(p1)))
-            out.append(("C", norm(c1), norm(c2), norm(p2)))
-            cur = p2
-        elif kind == "re":
-            r = item[1]
-            out += [("M", norm(r.tl)), ("L", norm(r.tr)), ("L", norm(r.br)), ("L", norm(r.bl)), ("Z",)]
-            cur = None
-        elif kind == "qu":
-            q = item[1]
-            out += [("M", norm(q.ul)), ("L", norm(q.ur)), ("L", norm(q.lr)), ("L", norm(q.ll)), ("Z",)]
-            cur = None
-    out.append(("Z",))
-    return tuple(out)
 
 
 def load_template(path: Path) -> TemplateInfo:
@@ -97,39 +54,16 @@ def load_template(path: Path) -> TemplateInfo:
     if zone.is_empty:
         raise TemplateError("подпись «Цвета для печати:» должна быть ниже подписи «Макет»")
 
-    drawings = page.get_drawings()
-    bands = [d["rect"] for d in drawings if d["rect"].y0 <= 0.5 and d["rect"].width >= width - 1]
+    bands = [d["rect"] for d in page.get_drawings() if d["rect"].y0 <= 0.5 and d["rect"].width >= width - 1]
     header_band = max(bands, key=lambda r: r.height) if bands else None
-
-    inside = sorted(
-        (d for d in drawings if d["rect"] in zone),
-        key=lambda d: d["rect"].width * d["rect"].height,
-        reverse=True,
-    )
-    if len(inside) < 2:
-        raise TemplateError("в зоне макета не найден щит-заглушка (контур щита и буква)")
-    shield_d = inside[0]
-    rect = shield_d["rect"]
-    letters = [d for d in inside[1:] if d["rect"] in rect]
-    if not letters:
-        raise TemplateError("в щите-заглушке не найдена буква")
-
-    geometry = ShieldGeometry(
-        rect.width / rect.height,
-        _items_to_path(shield_d["items"], rect),
-        _items_to_path(letters[0]["items"], rect),
-    )
-    placeholder = pymupdf.Rect(rect)
-    for d in letters:
-        placeholder |= d["rect"]
-    return TemplateInfo(Path(path), (width, height), zone, pymupdf.Rect(f), placeholder, geometry, header_band)
+    return TemplateInfo(Path(path), (width, height), zone, pymupdf.Rect(f), header_band)
 
 
 def prepare_page(info: TemplateInfo) -> pymupdf.Document:
     doc = pymupdf.open(info.path)
     page = doc[0]
     width, height = info.page_size
-    page.add_redact_annot(info.placeholder + (-1, -1, 1, 1), fill=False)
+    page.add_redact_annot(info.zone, fill=False)  # щит-заглушка и любые примеры макета
     page.add_redact_annot(pymupdf.Rect(0, info.footer_label.y1 + 1, width, height), fill=False)
     page.apply_redactions(
         images=pymupdf.PDF_REDACT_IMAGE_NONE,

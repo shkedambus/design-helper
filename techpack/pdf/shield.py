@@ -1,13 +1,62 @@
 from __future__ import annotations
 
+from dataclasses import dataclass
+from pathlib import Path
+
 import pymupdf
+from svgelements import SVG
 
 from techpack.config import Variant
+from techpack.models import PathMM
 from techpack.pdf.draw import trace
-from techpack.pdf.template import ShieldGeometry
+from techpack.scheme.svg import shape_path
 
 DEFAULT_HEIGHT_MM = 20.0
 WHITE_OUTLINE = (0, 0, 0, 0.3)
+SHIELD_ID, LETTER_ID = "shield", "letter"
+
+
+class ShieldError(Exception):
+    """Файл щита не подходит; текст объясняет, что исправить."""
+
+
+@dataclass(frozen=True)
+class ShieldGeometry:
+    aspect: float  # ширина / высота
+    shield: PathMM  # координаты 0..1 внутри bbox щита
+    letter: PathMM
+
+
+def load_shield(path: Path) -> ShieldGeometry:
+    """Форма щита из SVG: контуры id="shield" и id="letter"; единицы и масштаб файла не важны."""
+    try:
+        svg = SVG.parse(str(path))
+    except Exception as e:
+        raise ShieldError(f"не удалось открыть файл щита {path}: {e}") from e
+    shapes = {}
+    for el_id in (SHIELD_ID, LETTER_ID):
+        el = svg.get_element_by_id(el_id)
+        path_ = shape_path(el) if el is not None else ()
+        if not path_:
+            raise ShieldError(f'в файле щита {path} нет контура с id="{el_id}"')
+        shapes[el_id] = path_
+
+    def bbox(p: PathMM) -> tuple[float, float, float, float]:
+        xs, ys = zip(*(pt for seg in p for pt in seg[1:]))
+        return min(xs), min(ys), max(xs), max(ys)
+
+    x0, y0, x1, y1 = bbox(shapes[SHIELD_ID])
+    lx0, ly0, lx1, ly1 = bbox(shapes[LETTER_ID])
+    eps = 1e-6 * max(x1 - x0, y1 - y0)
+    if lx0 < x0 - eps or ly0 < y0 - eps or lx1 > x1 + eps or ly1 > y1 + eps:
+        raise ShieldError(f'в файле щита {path} контур id="{LETTER_ID}" должен лежать внутри id="{SHIELD_ID}"')
+
+    def norm(p: PathMM) -> PathMM:
+        return tuple(
+            (seg[0], *(((x - x0) / (x1 - x0), (y - y0) / (y1 - y0)) for x, y in seg[1:])) for seg in p
+        )
+
+    return ShieldGeometry((x1 - x0) / (y1 - y0), norm(shapes[SHIELD_ID]), norm(shapes[LETTER_ID]))
 
 
 def shield_size_mm(aspect: float, width_mm: float | None, height_mm: float | None) -> tuple[float, float]:

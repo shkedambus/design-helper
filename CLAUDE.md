@@ -18,7 +18,7 @@ AI/ML не используется: только разбор данных gift
 
 ```bash
 uv sync                      # зависимости (Python ≥3.12, локально 3.14)
-uv run pytest -q             # ~133 теста, без сети, ~3 с
+uv run pytest -q             # ~139 тестов, без сети, ~3 с
 uv run uvicorn techpack.web.app:create_app_from_env --factory --reload   # http://localhost:8000
 docker compose up --build -d # то же в Docker (тома: config/, template/, assets/fonts/, cache/)
 ```
@@ -41,9 +41,9 @@ Docker на этой машине — OrbStack. Если демон не отв�
 | `techpack/gifts/parse.py` | HTML → `PageData`: артикул и цвет из `<title>`, SVG-схемы, кнопки мест (`data-name`, `data-drawtypeids`), названия методов |
 | `techpack/scheme/svg.py` | SVG → контуры и полигоны областей в мм; кривые областей сэмплируются |
 | `techpack/scheme/parts.py` | разбиение на детали (union-find по bbox, допуск 0,5 мм), места нанесения, имена деталей |
-| `techpack/pdf/template.py` | опорные точки шаблона, геометрия щита из заглушки, плашка шапки, очистка заглушек (redaction) |
+| `techpack/pdf/template.py` | опорные точки шаблона, зона макета, плашка шапки, очистка зоны макета и подвала (redaction) |
 | `techpack/pdf/sheet.py` | сборка листа (`compose`): раскладка, рост листа, деталь, щит, размеры, подписи, плашки, превью |
-| `techpack/pdf/shield.py`, `pdf/draw.py` | размер щита, отрисовка в CMYK (вырезанная «Т» — even-odd) |
+| `techpack/pdf/shield.py`, `pdf/draw.py` | форма щита из `assets/shield.svg`, размер, отрисовка в CMYK (вырезанная «Т» — even-odd) |
 | `techpack/config.py` | `config/techpack.yaml`: варианты щита и правила «цвет изделия → варианты» (pydantic) |
 | `techpack/web/app.py` | создание FastAPI-приложения, настройки из окружения (`create_app_from_env`) |
 | `techpack/web/routes.py` | все HTTP-маршруты и разбор формы сборки; Jinja2 + htmx без сборки фронтенда |
@@ -84,9 +84,9 @@ Docker на этой машине — OrbStack. Если демон не отв�
 - Готовый PDF лежит в `cache/builds/<token>__<артикул>.pdf` между `POST /build` (превью) и `GET /download/<token>`. Ссылка живёт 1 ч: старше часа скачивание отдаёт 404 со страницей «Ссылка на PDF устарела…», а файлы удаляются лениво при следующей сборке.
 - Контракт шаблона:
   - подписи «Макет» и «Цвета для печати:»;
-  - щит-заглушка в зоне макета;
   - необязательная плашка шапки на всю ширину.
-  - Всё ниже «Цвета для печати:» стирается и рисуется заново.
+  - Зона макета (между «Макет» и «Цвета для печати:») стирается целиком, всё ниже «Цвета для печати:» тоже. Щит-заглушка в шаблоне не нужна.
+- Форма щита — `assets/shield.svg` (в git, входит в Docker-образ; путь меняется через `TECHPACK_SHIELD`): контуры `id="shield"` и `id="letter"`, буква внутри щита. Единицы и масштаб файла не важны, берутся только форма и пропорции. Цвета — из конфига. Первая версия файла снята с заглушки `template.pdf` и рисует тот же щит.
 - Шрифты: `assets/fonts/TSans-Regular|Bold.(otf|ttf)`. Если их нет, используется Noto Sans и выдаётся предупреждение.
 
 ## Как работаем

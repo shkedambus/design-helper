@@ -8,7 +8,7 @@ import pymupdf
 from techpack.config import Swatch, Variant
 from techpack.models import BBox, BuildResult, Part, Place, Point, PrintArea, Scheme, fmt_mm
 from techpack.pdf.draw import trace
-from techpack.pdf.shield import draw_shield
+from techpack.pdf.shield import ShieldGeometry, draw_shield
 from techpack.pdf.template import (
     PT_PER_MM, SWATCH_FONT_SIZE, SWATCH_RADIUS, SWATCH_SIZE, SWATCH_STEP_X,
     SWATCH_TEXT_BASELINES, SWATCH_TEXT_DX, SWATCH_TOP_GAP, TemplateInfo, prepare_page,
@@ -200,6 +200,7 @@ def _draw_swatches(page, footer_label: pymupdf.Rect, swatches: list[Swatch], fon
 
 def compose(
     t: TemplateInfo,
+    shield: ShieldGeometry,
     scheme: Scheme,
     place: Place,
     area: PrintArea,
@@ -218,7 +219,7 @@ def compose(
     _draw_part(page, part, area, layout)
     s = _shield_box(area, shield_mm)
     shield_rect = pymupdf.Rect(layout.to_pt((s.x0, s.y0)), layout.to_pt((s.x1, s.y1)))
-    draw_shield(page, t.shield, shield_rect, variant)
+    draw_shield(page, shield, shield_rect, variant)
     _draw_dimensions(page, shield_rect, shield_mm, fonts)
     _draw_area_label(page, area, layout, fonts)  # после щита: крупный щит не должен закрывать подпись
     _draw_caption(page, part, layout, fonts)

@@ -31,7 +31,7 @@ def _mm(point) -> Point:
     return (float(point.x) * MM_PER_PX, float(point.y) * MM_PER_PX)
 
 
-def _segments(shape) -> PathMM:
+def shape_path(shape) -> PathMM:
     path = Path(shape)
     path.approximate_arcs_with_cubics()
     out = []
@@ -53,7 +53,7 @@ def _segments(shape) -> PathMM:
 def _outline_points(shape) -> list[Point]:
     """Точки контура области нанесения; кривые (круг, скругления) сэмплируются."""
     points: list[Point] = []
-    for seg in _segments(shape):
+    for seg in shape_path(shape):
         if seg[0] in ("M", "L"):
             points.append(seg[1])
         elif seg[0] == "C" and points:
@@ -80,7 +80,7 @@ def parse_scheme(svg_text: str) -> RawScheme:
     for el in main.select():
         if isinstance(el, Shape):
             bb = el.bbox()
-            segs = _segments(el)
+            segs = shape_path(el)
             if bb is not None and segs:
                 outlines.append((segs, BBox(*(v * MM_PER_PX for v in bb))))
 

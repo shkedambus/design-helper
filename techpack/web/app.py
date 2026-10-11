@@ -32,6 +32,7 @@ def create_app_from_env() -> FastAPI:
         Path(os.environ.get("TECHPACK_CONFIG", "config/techpack.yaml")),
         Path(os.environ.get("TECHPACK_TEMPLATE", "template/template.pdf")),
         Path(os.environ.get("TECHPACK_FONTS", "assets/fonts")),
+        Path(os.environ.get("TECHPACK_SHIELD", "assets/shield.svg")),
     )
     cache = Path(os.environ.get("TECHPACK_CACHE", "cache"))
     return create_app(assets, Fetcher(cache), cache / "builds")

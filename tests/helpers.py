@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "tests" / "fixtures"
 TEMPLATE = Path(os.environ.get("TECHPACK_TEMPLATE", ROOT / "template" / "template.pdf"))
 CONFIG = ROOT / "config" / "techpack.yaml"
+SHIELD = ROOT / "assets" / "shield.svg"
 
 GIFTS = FIXTURES / "gifts"
 PAGES = {

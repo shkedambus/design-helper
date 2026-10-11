@@ -7,4 +7,5 @@ docs
 template
 config
 assets
+!assets/shield.svg
 *.pdf

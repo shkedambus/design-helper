@@ -9,7 +9,7 @@ from techpack.scheme.parts import build_scheme
 from techpack.gifts.fetch import PageSource, product_id_from_url
 from techpack.gifts.parse import PageData, ParseError, parse_page
 from techpack.models import BuildResult, Choices, Product, Scheme
-from techpack.pdf.shield import shield_size_mm
+from techpack.pdf.shield import ShieldGeometry, load_shield, shield_size_mm
 from techpack.scheme.svg import parse_scheme
 from techpack.pdf.template import TemplateInfo, load_template
 
@@ -27,10 +27,13 @@ class Assets:
     config: Config
     template: TemplateInfo
     fonts: Fonts
+    shield: ShieldGeometry
 
 
-def load_assets(config_path: Path, template_path: Path, fonts_dir: Path) -> Assets:
-    return Assets(load_config(config_path), load_template(template_path), resolve_fonts(fonts_dir))
+def load_assets(config_path: Path, template_path: Path, fonts_dir: Path, shield_path: Path) -> Assets:
+    return Assets(
+        load_config(config_path), load_template(template_path), resolve_fonts(fonts_dir), load_shield(shield_path)
+    )
 
 
 def color_hint(color_raw: str | None, config: Config) -> str | None:
@@ -87,7 +90,7 @@ def build(product: Product, choices: Choices, assets: Assets) -> BuildResult:
         )
     variant = config.variants[choices.variant_id]
     try:
-        size = shield_size_mm(assets.template.shield.aspect, choices.width_mm, choices.height_mm)
+        size = shield_size_mm(assets.shield.aspect, choices.width_mm, choices.height_mm)
     except ValueError as e:
         raise BuildError(str(e)) from e
-    return compose(assets.template, scheme, place, area, variant, size, assets.fonts)
+    return compose(assets.template, assets.shield, scheme, place, area, variant, size, assets.fonts)

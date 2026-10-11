@@ -2,8 +2,11 @@ import pymupdf
 import pytest
 
 from techpack.pdf.sheet import compose, plan_layout, resolve_fonts
+from techpack.pdf.shield import load_shield
 from techpack.pdf.template import PT_PER_MM
-from tests.helpers import TEMPLATE, box_scheme, scheme_for
+from tests.helpers import SHIELD, TEMPLATE, box_scheme, scheme_for
+
+shield = load_shield(SHIELD)
 
 
 @pytest.fixture
@@ -24,7 +27,7 @@ def _select(pid, place_name=None):
 
 def _build(template_info, config, fonts, pid, place_name=None, variant="yellow", size=(20, 20)):
     s, part, place, area = _select(pid, place_name)
-    result = compose(template_info, s, place, area, config.variants[variant], size, fonts)
+    result = compose(template_info, shield, s, place, area, config.variants[variant], size, fonts)
     return result, plan_layout(template_info, part, area, size), part, area
 
 
@@ -82,7 +85,7 @@ def test_wide_part_grows_page_width_and_stretches_header(template_info, config, 
 def test_tall_part_grows_page_height_and_moves_footer(template_info, config, fonts):
     s = box_scheme(100, 300)
     place, part = s.places[0], s.parts[0]
-    result = compose(template_info, s, place, place.areas[0], config.variants["yellow"], (20, 20), fonts)
+    result = compose(template_info, shield, s, place, place.areas[0], config.variants["yellow"], (20, 20), fonts)
     layout = plan_layout(template_info, part, place.areas[0], (20, 20))
     page = _page(result)
     assert layout.dw == 0 and layout.dh > 0
