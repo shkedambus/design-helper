@@ -62,3 +62,27 @@ def test_prepare_page_clears_whole_maket_zone(tmp_path):
     assert not [d for d in page.get_drawings() if d["rect"].intersects(t.zone)]
     text = page.get_text()
     assert "Пример макета" not in text and "Макет" in text and "Цвета для печати:" in text
+
+
+def test_header_title_article_and_visual_slots(template_info):
+    t = template_info
+    assert tuple(t.title.rect) == pytest.approx((539.9, 24.0, 713.9, 42.0), abs=0.1)
+    assert t.title.size == pytest.approx(15.96, abs=0.01)
+    assert tuple(t.article.rect)[:2] == pytest.approx((62.2, 130.5), abs=0.1)
+    assert t.article.size == pytest.approx(12.0)
+    assert t.logo_right == pytest.approx(94.36, abs=0.1)
+    v = t.visual_zone
+    assert v.y0 > t.article.rect.y1 and v.y1 < 568.2
+    assert (v.x0, v.x1) == pytest.approx((t.zone.x0, t.zone.x1))
+
+
+def test_template_without_optional_slots_loads(tmp_path):
+    t = load_template(_bare_template(tmp_path))
+    assert t.title is None and t.article is None and t.visual_zone is None
+
+
+def test_prepare_page_erases_article_always_and_title_on_request(template_info):
+    kept = prepare_page(template_info)[0].get_text()
+    assert "44420" not in kept and "Техпак: Задача — Мерч" in kept
+    erased = prepare_page(template_info, erase_title=True)[0].get_text()
+    assert "Задача" not in erased and "2026" in erased

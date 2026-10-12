@@ -88,6 +88,21 @@ async def test_explicit_size_may_exceed_area_with_warning(assets):
     assert any("больше области" in w for w in result.warnings)
 
 
+async def test_build_uses_real_article_and_user_title(assets):
+    import pymupdf
+
+    result = build(await _zippa(assets.config), _choices(title_task="Новый год", title_merch="Пакет"), assets)
+    text = pymupdf.open("pdf", result.pdf)[0].get_text()
+    assert "Арт. 13996.00" in text and "Техпак: Новый год — Пакет" in text
+
+
+async def test_broken_visual_is_build_error(assets):
+    from techpack.models import Visual
+
+    with pytest.raises(BuildError, match="визуализац"):
+        build(await _zippa(assets.config), _choices(visual=Visual(b"nope", "v.png")), assets)
+
+
 @pytest.mark.parametrize("kw,message", [
     (dict(product_color="черный", variant_id="black"), "недоступен"),
     (dict(place_id="place9"), "место"),

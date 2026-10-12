@@ -114,6 +114,28 @@ class Product:
 
 
 @dataclass(frozen=True)
+class Visual:
+    """Файл пользователя для раздела «Визуализация»; формат определяется по расширению имени."""
+
+    data: bytes
+    filename: str
+
+
+@dataclass(frozen=True)
+class Header:
+    """Текст шапки листа: артикул под «Визуализацией» и заголовок «Техпак: <задача> — <мерч>»."""
+
+    article: str = ""
+    title_task: str = ""
+    title_merch: str = ""
+
+    def title(self) -> str | None:
+        """Заголовок для шапки; None — оставить заголовок шаблона."""
+        parts = [p.strip() for p in (self.title_task, self.title_merch) if p.strip()]
+        return f"Техпак: {' — '.join(parts)}" if parts else None
+
+
+@dataclass(frozen=True)
 class Choices:
     scheme_index: int
     place_id: str
@@ -122,6 +144,9 @@ class Choices:
     variant_id: str
     width_mm: float | None = None
     height_mm: float | None = None
+    title_task: str = ""
+    title_merch: str = ""
+    visual: Visual | None = None
 
 
 @dataclass(frozen=True)

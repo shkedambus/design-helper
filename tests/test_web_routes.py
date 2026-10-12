@@ -196,3 +196,46 @@ async def test_builds_are_serialized(assets, tmp_path, monkeypatch):
         responses = await asyncio.gather(*(c.post("/build", data=_build_form()) for _ in range(3)))
     assert all("/download/" in r.text for r in responses)
     assert active["max"] == 1  # PyMuPDF не потокобезопасен
+
+
+def _png_bytes():
+    import pymupdf
+
+    pix = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 30, 20), False)
+    pix.clear_with(90)
+    return pix.tobytes("png")
+
+
+def _downloaded_page(client, html):
+    import pymupdf
+
+    token = re.search(r"/download/([0-9a-f]{32})", html).group(1)
+    return pymupdf.open("pdf", client.get(f"/download/{token}").content)[0]
+
+
+def test_build_with_title_and_visual(client):
+    form = _build_form(title_task="Новый год", title_merch="Пакет")
+    r = client.post("/build", data=form, files={"visual": ("v.png", _png_bytes(), "image/png")})
+    assert "/download/" in r.text
+    page = _downloaded_page(client, r.text)
+    assert "Техпак: Новый год — Пакет" in page.get_text() and len(page.get_image_info()) == 1
+
+
+def test_empty_file_field_means_no_visual(client):
+    r = client.post("/build", data=_build_form(), files={"visual": ("", b"", "application/octet-stream")})
+    assert "/download/" in r.text
+    assert _downloaded_page(client, r.text).get_image_info() == []
+
+
+def test_too_big_visual_is_rejected(client, monkeypatch):
+    import techpack.web.routes as routes
+
+    monkeypatch.setattr(routes, "MAX_VISUAL_BYTES", 10)
+    r = client.post("/build", data=_build_form(), files={"visual": ("v.png", _png_bytes(), "image/png")})
+    assert "/download/" not in r.text and "МБ" in r.text
+
+
+def test_product_page_has_title_fields_and_file_input(client):
+    r = client.get("/product/177480")
+    assert 'name="title_task"' in r.text and 'name="title_merch"' in r.text
+    assert 'type="file" name="visual"' in r.text and 'hx-encoding="multipart/form-data"' in r.text

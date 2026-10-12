@@ -3,6 +3,7 @@ import pytest
 
 from techpack.pdf.sheet import compose, plan_layout, resolve_fonts
 from techpack.pdf.shield import load_shield
+from techpack.models import Header, Visual
 from techpack.pdf.template import PT_PER_MM
 from tests.helpers import SHIELD, TEMPLATE, box_scheme, scheme_for
 
@@ -25,9 +26,11 @@ def _select(pid, place_name=None):
     return s, part, place, place.areas[0]
 
 
-def _build(template_info, config, fonts, pid, place_name=None, variant="yellow", size=(20, 20)):
+def _build(template_info, config, fonts, pid, place_name=None, variant="yellow", size=(20, 20),
+           header=Header(), visual=None):
     s, part, place, area = _select(pid, place_name)
-    result = compose(template_info, shield, s, place, area, config.variants[variant], size, fonts)
+    result = compose(template_info, shield, s, place, area, config.variants[variant], size, fonts,
+                     header=header, visual=visual)
     return result, plan_layout(template_info, part, area, size), part, area
 
 
@@ -135,3 +138,70 @@ def test_header_has_no_seam_when_width_does_not_grow(template_info, config, font
         if sum(abs(a - b) for a, b in zip(ours.pixel(x, y), original.pixel(x, y))) > 60
     ]
     assert diff == []
+
+
+def _header_spans(page, t):
+    clip = pymupdf.Rect(0, 0, page.rect.width, t.header_band.y1)
+    return [s for b in page.get_text("dict", clip=clip)["blocks"] for line in b.get("lines", []) for s in line["spans"]]
+
+
+def _title_span(page, t):
+    (span,) = [s for s in _header_spans(page, t) if s["text"].startswith("Техпак:")]
+    return span
+
+
+def test_article_comes_from_product(template_info, config, fonts):
+    result, *_ = _build(template_info, config, fonts, "177480", header=Header(article="13996.00"))
+    text = _page(result).get_text()
+    assert "Арт. 13996.00" in text and "44420" not in text
+
+
+def test_user_title_replaces_template_title_at_same_right_edge(template_info, config, fonts):
+    result, *_ = _build(template_info, config, fonts, "177480",
+                        header=Header(title_task="Новый год", title_merch="Пакет"))
+    page = _page(result)
+    span = _title_span(page, template_info)
+    assert span["text"] == "Техпак: Новый год — Пакет"
+    assert span["bbox"][2] == pytest.approx(template_info.title.rect.x1, abs=1.5)
+    assert "Задача" not in page.get_text()
+    assert any(s["text"] == "2026" for s in _header_spans(page, template_info))
+
+
+def test_single_title_field_has_no_dash(template_info, config, fonts):
+    result, *_ = _build(template_info, config, fonts, "177480", header=Header(title_merch="Пакет"))
+    assert _title_span(_page(result), template_info)["text"] == "Техпак: Пакет"
+
+
+def test_empty_title_keeps_template_title(template_info, config, fonts):
+    result, *_ = _build(template_info, config, fonts, "177480")
+    assert _title_span(_page(result), template_info)["text"] == "Техпак: Задача — Мерч"
+
+
+def test_long_title_shrinks_to_stay_right_of_logo(template_info, config, fonts):
+    header = Header(title_task="Новогодняя кампания для клиентов премиального сегмента",
+                    title_merch="Пакет с замком Zippa XS, полупрозрачный матовый")
+    result, *_ = _build(template_info, config, fonts, "177480", header=header)
+    span = _title_span(_page(result), template_info)
+    assert span["size"] < template_info.title.size
+    assert span["bbox"][0] > template_info.logo_right
+    assert span["bbox"][2] == pytest.approx(template_info.title.rect.x1, abs=1.5)
+
+
+def test_title_moves_with_right_half_on_wide_page(template_info, config, fonts):
+    result, layout, _, _ = _build(template_info, config, fonts, "165000", "светлая лента, конец 1",
+                                  header=Header(title_task="Новый год"))
+    assert layout.dw > 0
+    span = _title_span(_page(result), template_info)
+    assert span["bbox"][2] == pytest.approx(template_info.title.rect.x1 + layout.dw, abs=1.5)
+
+
+def test_visual_is_fitted_and_centered_in_visual_zone(template_info, config, fonts):
+    png = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 300, 100), False)
+    png.clear_with(200)
+    result, *_ = _build(template_info, config, fonts, "177480", visual=Visual(png.tobytes("png"), "v.png"))
+    (info,) = _page(result).get_image_info()
+    box, zone = pymupdf.Rect(info["bbox"]), template_info.visual_zone
+    assert box in zone + (-0.5, -0.5, 0.5, 0.5)
+    assert box.width / box.height == pytest.approx(3, abs=0.01)
+    assert (box.x0 + box.x1) / 2 == pytest.approx((zone.x0 + zone.x1) / 2, abs=0.5)
+    assert (box.y0 + box.y1) / 2 == pytest.approx((zone.y0 + zone.y1) / 2, abs=0.5)

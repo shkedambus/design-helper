@@ -6,7 +6,7 @@ import base64
 import math
 import threading
 
-from fastapi import APIRouter, Form, Request
+from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.templating import Jinja2Templates
 from starlette.concurrency import run_in_threadpool
@@ -14,12 +14,14 @@ from starlette.concurrency import run_in_threadpool
 from techpack.api import Assets, BuildError, NoScheme, analyze, build
 from techpack.gifts.fetch import FetchError, PageSource
 from techpack.gifts.parse import ParseError
-from techpack.models import Choices, PrintArea, fmt_mm
+from techpack.models import Choices, PrintArea, Visual, fmt_mm
 from techpack.pdf.shield import default_shield_size_mm
 from techpack.web.builds import BuildStore
 
 _USER_ERRORS = (FetchError, ParseError, NoScheme)
 _DOWNLOAD_EXPIRED = "Ссылка на PDF устарела: готовые файлы хранятся 1 час. Соберите техпак заново."
+
+MAX_VISUAL_BYTES = 20 * 1024 * 1024
 
 _BUILD_LOCK = threading.Lock()
 
@@ -40,6 +42,15 @@ def parse_mm(value: str | None) -> float | None:
     if not math.isfinite(number):
         raise BuildError(f"Размер щита должен быть числом в мм, получено {value!r}")
     return number
+
+
+async def read_visual(upload: UploadFile | None) -> Visual | None:
+    if upload is None or not upload.filename:  # файл не выбран: браузер шлёт пустую часть без имени
+        return None
+    data = await upload.read(MAX_VISUAL_BYTES + 1)
+    if len(data) > MAX_VISUAL_BYTES:
+        raise BuildError(f"Файл визуализации больше {MAX_VISUAL_BYTES // (1024 * 1024)} МБ")
+    return Visual(data, upload.filename)
 
 
 def make_router(assets: Assets, fetcher: PageSource, builds: BuildStore, templates: Jinja2Templates) -> APIRouter:
@@ -104,6 +115,9 @@ def make_router(assets: Assets, fetcher: PageSource, builds: BuildStore, templat
         variant: str = Form(""),
         width: str = Form(""),
         height: str = Form(""),
+        title_task: str = Form(""),
+        title_merch: str = Form(""),
+        visual: UploadFile | None = File(None),
     ):
         try:
             if not pid or not scheme.isascii() or not scheme.isdigit() or not variant:
@@ -119,6 +133,9 @@ def make_router(assets: Assets, fetcher: PageSource, builds: BuildStore, templat
                 variant_id=variant,
                 width_mm=parse_mm(width),
                 height_mm=parse_mm(height),
+                title_task=title_task,
+                title_merch=title_merch,
+                visual=await read_visual(visual),
             )
             product = await analyze(f"https://gifts.ru/id/{pid}", fetcher, config)
             result = await run_in_threadpool(_serialized_build, product, choices, assets)

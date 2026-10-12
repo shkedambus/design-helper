@@ -6,9 +6,10 @@ from pathlib import Path
 import pymupdf
 
 from techpack.config import Swatch, Variant
-from techpack.models import BBox, BuildResult, Part, Place, Point, PrintArea, Scheme, fmt_mm
+from techpack.models import BBox, BuildResult, Header, Part, Place, Point, PrintArea, Scheme, Visual, fmt_mm
 from techpack.pdf.draw import trace
 from techpack.pdf.shield import ShieldGeometry, draw_shield
+from techpack.pdf.visual import place_visual
 from techpack.pdf.template import (
     PT_PER_MM, SWATCH_FONT_SIZE, SWATCH_RADIUS, SWATCH_SIZE, SWATCH_STEP_X,
     SWATCH_TEXT_BASELINES, SWATCH_TEXT_DX, SWATCH_TOP_GAP, TemplateInfo, prepare_page,
@@ -32,6 +33,8 @@ CAPTION_GAP_MM = 6.0  # от низа содержимого до базовой
 CAPTION_MARGIN_MM = 9.0
 CAPTION_SIZE = 10.0
 PREVIEW_DPI = 50
+TITLE_CMYK = (0, 0, 0, 0)  # белый текст на тёмной плашке шапки
+TITLE_LOGO_GAP = 24.0  # pt между логотипом и заголовком: ближе длинный заголовок уменьшается
 
 
 @dataclass(frozen=True)
@@ -198,6 +201,26 @@ def _draw_swatches(page, footer_label: pymupdf.Rect, swatches: list[Swatch], fon
                   size=SWATCH_FONT_SIZE, color=TEXT_CMYK)
 
 
+def _draw_header(page, t: TemplateInfo, header: Header, layout: Layout, fonts: Fonts) -> list[str]:
+    warnings = []
+    if t.article is not None and header.article:
+        _text(page, t.article.origin, f"Арт. {header.article}", fonts, size=t.article.size, color=TEXT_CMYK)
+    title = header.title()
+    if title is None:
+        return warnings
+    if t.title is None:
+        return ["В шаблоне нет заголовка «Техпак: …» — заголовок не изменён"]
+    # правая половина шаблона при росте листа уезжает на dw, заголовок вместе с ней
+    right = t.title.rect.x1 + (layout.dw if t.title.rect.x0 >= t.page_size[0] / 2 else 0)
+    size = t.title.size
+    width = _font(fonts, True).text_length(title, size)
+    room = right - (t.logo_right + TITLE_LOGO_GAP)
+    if width > room:
+        size, width = size * room / width, room
+    _text(page, (right - width, t.title.origin.y), title, fonts, bold=True, size=size, color=TITLE_CMYK)
+    return warnings
+
+
 def compose(
     t: TemplateInfo,
     shield: ShieldGeometry,
@@ -207,6 +230,9 @@ def compose(
     variant: Variant,
     shield_mm: tuple[float, float],
     fonts: Fonts,
+    *,
+    header: Header = Header(),
+    visual: Visual | None = None,
 ) -> BuildResult:
     part = next(p for p in scheme.parts if p.id == place.part_id)
     layout = plan_layout(t, part, area, shield_mm)
@@ -214,7 +240,13 @@ def compose(
 
     out = pymupdf.open()
     page = out.new_page(width=width + layout.dw, height=height + layout.dh)
-    _place_template(page, t, prepare_page(t), layout)
+    _place_template(page, t, prepare_page(t, erase_title=header.title() is not None), layout)
+    warnings = _draw_header(page, t, header, layout, fonts)
+    if visual is not None:
+        if t.visual_zone is None:
+            warnings.append("В шаблоне нет раздела «Визуализация» — картинка не вставлена")
+        else:
+            warnings += place_visual(page, t.visual_zone + (0, 0, layout.dw, 0), visual)
 
     _draw_part(page, part, area, layout)
     s = _shield_box(area, shield_mm)
@@ -225,7 +257,6 @@ def compose(
     _draw_caption(page, part, layout, fonts)
     _draw_swatches(page, t.footer_label + (0, layout.dh, 0, layout.dh), variant.swatches, fonts)
 
-    warnings = []
     if layout.dw or layout.dh:
         warnings.append(
             f"Лист увеличен до {fmt_mm(page.rect.width / PT_PER_MM)}×{fmt_mm(page.rect.height / PT_PER_MM)} мм, "

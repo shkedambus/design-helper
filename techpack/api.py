@@ -8,10 +8,11 @@ from techpack.config import Config, load_config, normalize_color
 from techpack.scheme.parts import build_scheme
 from techpack.gifts.fetch import PageSource, product_id_from_url
 from techpack.gifts.parse import PageData, ParseError, parse_page
-from techpack.models import BuildResult, Choices, Product, Scheme
+from techpack.models import BuildResult, Choices, Header, Product, Scheme
 from techpack.pdf.shield import ShieldGeometry, default_shield_size_mm, load_shield, shield_size_mm
 from techpack.scheme.svg import parse_scheme
 from techpack.pdf.template import TemplateInfo, load_template
+from techpack.pdf.visual import VisualError
 
 
 class NoScheme(Exception):
@@ -97,4 +98,9 @@ def build(product: Product, choices: Choices, assets: Assets) -> BuildResult:
             size = shield_size_mm(aspect, choices.width_mm, choices.height_mm)
     except ValueError as e:
         raise BuildError(str(e)) from e
-    return compose(assets.template, assets.shield, scheme, place, area, variant, size, assets.fonts)
+    header = Header(product.article, choices.title_task, choices.title_merch)
+    try:
+        return compose(assets.template, assets.shield, scheme, place, area, variant, size, assets.fonts,
+                       header=header, visual=choices.visual)
+    except VisualError as e:
+        raise BuildError(str(e)) from e

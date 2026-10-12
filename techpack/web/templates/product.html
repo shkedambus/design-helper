@@ -14,7 +14,7 @@
   {% endfor %}
 </nav>
 {% endif %}
-<form hx-post="/build" hx-target="#result" class="choose" data-aspect="{{ aspect }}">
+<form hx-post="/build" hx-target="#result" hx-encoding="multipart/form-data" class="choose" data-aspect="{{ aspect }}">
   <input type="hidden" name="pid" value="{{ product.id }}">
   <input type="hidden" name="scheme" value="{{ scheme.index }}">
   <section class="scheme-view">
@@ -47,6 +47,17 @@
       <label>Ширина <input name="width" inputmode="decimal" placeholder="авто" value="{{ w0 }}"></label>
       <label>Высота <input name="height" inputmode="decimal" placeholder="авто" value="{{ h0 }}"></label>
       <p class="muted">При выборе области подставляется 20 мм, но не больше области. Пропорции щита сохраняются.</p>
+    </fieldset>
+    <fieldset class="title">
+      <legend>Заголовок в шапке</legend>
+      <p class="muted">Техпак: Задача — Мерч. Пустые поля не печатаются; если пусты оба, остаётся заголовок шаблона.</p>
+      <label>Задача <input name="title_task" maxlength="120" placeholder="Задача"></label>
+      <label>Мерч <input name="title_merch" maxlength="120" placeholder="Мерч"></label>
+    </fieldset>
+    <fieldset class="visual">
+      <legend>Визуализация</legend>
+      <input type="file" name="visual" accept=".png,.jpg,.jpeg,.pdf,.svg">
+      <p class="muted">PNG, JPG, PDF или SVG до 20 МБ. Вписывается в раздел «Визуализация» по центру; PDF и SVG остаются векторными.</p>
     </fieldset>
     <button type="submit">Собрать техпак</button>
   </section>
