@@ -154,3 +154,4 @@ class BuildResult:
     pdf: bytes
     preview_png: bytes
     warnings: tuple[str, ...]
+    layers_pdf: bytes = b""  # страница на слой (LAYERS в pdf/sheet.py), для скрипта Illustrator

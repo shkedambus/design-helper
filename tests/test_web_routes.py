@@ -239,3 +239,32 @@ def test_product_page_has_title_fields_and_file_input(client):
     r = client.get("/product/177480")
     assert 'name="title_task"' in r.text and 'name="title_merch"' in r.text
     assert 'type="file" name="visual"' in r.text and 'hx-encoding="multipart/form-data"' in r.text
+
+
+def _disposition_name(response):
+    from urllib.parse import unquote
+
+    return unquote(response.headers["content-disposition"])
+
+
+def test_layers_pdf_download(client):
+    import pymupdf
+
+    r = client.post("/build", data=_build_form())
+    token = re.search(r"/download/([0-9a-f]{32})", r.text).group(1)
+    assert f"/download/{token}/layers" in r.text and "/illustrator-script" in r.text
+    d = client.get(f"/download/{token}/layers")
+    assert d.status_code == 200 and d.headers["content-type"] == "application/pdf"
+    assert "Техпак_13996.00_слои.pdf" in _disposition_name(d)
+    assert pymupdf.open("pdf", d.content).page_count == 3
+
+
+def test_unknown_layers_download_explains_what_to_do(client):
+    r = client.get(f"/download/{'0' * 32}/layers")
+    assert r.status_code == 404 and "Соберите техпак заново" in r.text
+
+
+def test_illustrator_script_download(client):
+    r = client.get("/illustrator-script")
+    assert r.status_code == 200 and "@target illustrator" in r.text
+    assert "Техпак — слои.jsx" in _disposition_name(r)

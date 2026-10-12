@@ -5,6 +5,7 @@ from __future__ import annotations
 import base64
 import math
 import threading
+from pathlib import Path
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
 from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
@@ -22,6 +23,8 @@ _USER_ERRORS = (FetchError, ParseError, NoScheme)
 _DOWNLOAD_EXPIRED = "Ссылка на PDF устарела: готовые файлы хранятся 1 час. Соберите техпак заново."
 
 MAX_VISUAL_BYTES = 20 * 1024 * 1024
+ILLUSTRATOR_SCRIPT = Path(__file__).parent / "static" / "techpack-layers.jsx"
+ILLUSTRATOR_SCRIPT_NAME = "Техпак — слои.jsx"  # имя файла становится пунктом меню «Файл → Сценарии»
 
 _BUILD_LOCK = threading.Lock()
 
@@ -141,7 +144,7 @@ def make_router(assets: Assets, fetcher: PageSource, builds: BuildStore, templat
             result = await run_in_threadpool(_serialized_build, product, choices, assets)
         except (BuildError, *_USER_ERRORS) as e:
             return templates.TemplateResponse(request, "_result.html", {"error": str(e)})
-        token = builds.save(result.pdf, product.article)
+        token = builds.save(result.pdf, result.layers_pdf, product.article)
         return templates.TemplateResponse(request, "_result.html", {
             "error": None,
             "token": token,
@@ -149,13 +152,24 @@ def make_router(assets: Assets, fetcher: PageSource, builds: BuildStore, templat
             "preview": base64.b64encode(result.preview_png).decode(),
         })
 
-    @router.get("/download/{token}")
-    async def download(request: Request, token: str):
-        found = builds.find(token)
+    def send_build(request: Request, token: str, layers: bool):
+        found = builds.find(token, layers=layers)
         if found is None:
             return error_page(request, _DOWNLOAD_EXPIRED, status_code=404)
         path, filename = found
         return FileResponse(path, media_type="application/pdf", filename=filename)
+
+    @router.get("/download/{token}")
+    async def download(request: Request, token: str):
+        return send_build(request, token, layers=False)
+
+    @router.get("/download/{token}/layers")
+    async def download_layers(request: Request, token: str):
+        return send_build(request, token, layers=True)
+
+    @router.get("/illustrator-script")
+    async def illustrator_script():
+        return FileResponse(ILLUSTRATOR_SCRIPT, media_type="application/javascript", filename=ILLUSTRATOR_SCRIPT_NAME)
 
     @router.get("/health")
     async def health():

@@ -221,6 +221,10 @@ def _draw_header(page, t: TemplateInfo, header: Header, layout: Layout, fonts: F
     return warnings
 
 
+LAYERS = ("Шаблон и макет", "Щит Т-Банка", "Размеры и подписи")  # снизу вверх, как в скрипте для Illustrator
+LAYERS_MARKER = "techpack-layers-v1"  # в Keywords PDF для слоёв; по нему скрипт отличает наш файл
+
+
 def compose(
     t: TemplateInfo,
     shield: ShieldGeometry,
@@ -237,25 +241,43 @@ def compose(
     part = next(p for p in scheme.parts if p.id == place.part_id)
     layout = plan_layout(t, part, area, shield_mm)
     width, height = t.page_size
+    work = prepare_page(t, erase_title=header.title() is not None)
+    s = _shield_box(area, shield_mm)
+    shield_rect = pymupdf.Rect(layout.to_pt((s.x0, s.y0)), layout.to_pt((s.x1, s.y1)))
+
+    def draw_base(page) -> list[str]:
+        _place_template(page, t, work, layout)
+        warnings = _draw_header(page, t, header, layout, fonts)
+        if visual is not None:
+            if t.visual_zone is None:
+                warnings.append("В шаблоне нет раздела «Визуализация» — картинка не вставлена")
+            else:
+                warnings += place_visual(page, t.visual_zone + (0, 0, layout.dw, 0), visual)
+        _draw_part(page, part, area, layout)
+        _draw_swatches(page, t.footer_label + (0, layout.dh, 0, layout.dh), variant.swatches, fonts)
+        return warnings
+
+    def draw_shield_layer(page) -> list[str]:
+        draw_shield(page, shield, shield_rect, variant)
+        return []
+
+    def draw_labels(page) -> list[str]:
+        _draw_dimensions(page, shield_rect, shield_mm, fonts)
+        _draw_area_label(page, area, layout, fonts)  # над щитом: крупный щит не должен закрывать подпись
+        _draw_caption(page, part, layout, fonts)
+        return []
+
+    layers = (draw_base, draw_shield_layer, draw_labels)
 
     out = pymupdf.open()
     page = out.new_page(width=width + layout.dw, height=height + layout.dh)
-    _place_template(page, t, prepare_page(t, erase_title=header.title() is not None), layout)
-    warnings = _draw_header(page, t, header, layout, fonts)
-    if visual is not None:
-        if t.visual_zone is None:
-            warnings.append("В шаблоне нет раздела «Визуализация» — картинка не вставлена")
-        else:
-            warnings += place_visual(page, t.visual_zone + (0, 0, layout.dw, 0), visual)
+    warnings = [w for draw in layers for w in draw(page)]
 
-    _draw_part(page, part, area, layout)
-    s = _shield_box(area, shield_mm)
-    shield_rect = pymupdf.Rect(layout.to_pt((s.x0, s.y0)), layout.to_pt((s.x1, s.y1)))
-    draw_shield(page, shield, shield_rect, variant)
-    _draw_dimensions(page, shield_rect, shield_mm, fonts)
-    _draw_area_label(page, area, layout, fonts)  # после щита: крупный щит не должен закрывать подпись
-    _draw_caption(page, part, layout, fonts)
-    _draw_swatches(page, t.footer_label + (0, layout.dh, 0, layout.dh), variant.swatches, fonts)
+    # Illustrator не превращает слои PDF в свои: каждый слой — отдельная страница, слои собирает скрипт
+    layered = pymupdf.open()
+    for draw in layers:
+        draw(layered.new_page(width=page.rect.width, height=page.rect.height))
+    layered.set_metadata({"keywords": LAYERS_MARKER, "title": " / ".join(LAYERS)})
 
     if layout.dw or layout.dh:
         warnings.append(
@@ -271,4 +293,6 @@ def compose(
         warnings.append("Шрифты TSans не найдены в assets/fonts — подписи набраны Noto Sans")
 
     preview = page.get_pixmap(dpi=PREVIEW_DPI).tobytes("png")
-    return BuildResult(out.tobytes(garbage=3, deflate=True), preview, tuple(warnings))
+    return BuildResult(
+        out.tobytes(garbage=3, deflate=True), preview, tuple(warnings), layered.tobytes(garbage=3, deflate=True)
+    )

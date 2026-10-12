@@ -205,3 +205,49 @@ def test_visual_is_fitted_and_centered_in_visual_zone(template_info, config, fon
     assert box.width / box.height == pytest.approx(3, abs=0.01)
     assert (box.x0 + box.x1) / 2 == pytest.approx((zone.x0 + zone.x1) / 2, abs=0.5)
     assert (box.y0 + box.y1) / 2 == pytest.approx((zone.y0 + zone.y1) / 2, abs=0.5)
+
+
+def _layers(result):
+    return list(pymupdf.open(stream=result.layers_pdf, filetype="pdf"))
+
+
+def test_layers_pdf_has_three_pages_of_sheet_size(template_info, config, fonts):
+    result, layout, _, _ = _build(template_info, config, fonts, "165000", "светлая лента, конец 1")
+    assert layout.dw > 0
+    layers = _layers(result)
+    assert len(layers) == 3
+    assert b"techpack-layers-v1" in result.layers_pdf  # по этой метке скрипт Illustrator узнаёт файл
+    assert all(p.rect == _page(result).rect for p in layers)
+
+
+def test_each_layer_holds_only_its_elements(template_info, config, fonts):
+    result, *_ = _build(template_info, config, fonts, "177480", header=Header(article="13996.00"))
+    base, shield_page, labels = _layers(result)
+
+    base_text = base.get_text()
+    assert "Цвета для печати:" in base_text and "Арт. 13996.00" in base_text and "Pantone 108 C" in base_text
+    assert "Сторона а" not in base_text and "SH1" not in base_text and " мм" not in base_text
+
+    assert shield_page.get_text().strip() == ""
+    assert len(shield_page.get_drawings()) == 2  # щит и буква
+    assert b"0 .13 1 0 k" in shield_page.read_contents()
+
+    labels_text = labels.get_text()
+    assert "20 мм" in labels_text and "SH1: Шелкография (1 цвет)" in labels_text and "Сторона а" in labels_text
+    assert "Цвета для печати" not in labels_text
+
+
+def test_visual_goes_to_base_layer_and_warns_once(template_info, config, fonts):
+    doc = pymupdf.open()
+    for _ in range(2):
+        doc.new_page(width=200, height=100).draw_rect(pymupdf.Rect(10, 10, 190, 90), fill=(0, 0, 1))
+    png = pymupdf.Pixmap(pymupdf.csRGB, pymupdf.IRect(0, 0, 30, 20), False)
+    png.clear_with(50)
+
+    result, *_ = _build(template_info, config, fonts, "177480", visual=Visual(png.tobytes("png"), "v.png"))
+    base, shield_page, labels = _layers(result)
+    assert len(base.get_image_info()) == 1
+    assert shield_page.get_image_info() == [] and labels.get_image_info() == []
+
+    result, *_ = _build(template_info, config, fonts, "177480", visual=Visual(doc.tobytes(), "v.pdf"))
+    assert sum("первая" in w for w in result.warnings) == 1
