@@ -1,0 +1,11 @@
+{% if error %}
+<p class="error">{{ error }}</p>
+{% else %}
+{% for w in warnings %}<p class="warning">{{ w }}</p>{% endfor %}
+<a class="download" href="/download/{{ token }}">Скачать PDF</a>
+<a class="download secondary" href="/download/{{ token }}/layers">Скачать для Illustrator (слои)</a>
+<p class="muted">Чтобы получить .ai со слоями «Шаблон и макет», «Щит Т-Банка», «Размеры и подписи»: в Illustrator
+  «Файл → Сценарии → Другой сценарий…» (⌘F12), выберите <a href="/illustrator-script">скрипт «Техпак — слои»</a>,
+  затем скачанный PDF для слоёв.</p>
+<img class="preview" alt="Превью техпака" src="data:image/png;base64,{{ preview }}">
+{% endif %}

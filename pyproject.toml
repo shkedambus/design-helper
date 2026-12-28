@@ -1,0 +1,37 @@
+[project]
+name = "techpack"
+version = "0.1.0"
+description = "Сборка PDF-техпаков Т-Банка по макетам gifts.ru"
+requires-python = ">=3.12"
+dependencies = [
+  "pymupdf>=1.26",
+  "pymupdf-fonts>=1.0.5",
+  "svgelements>=1.9",
+  "lxml>=5.2",
+  "httpx>=0.27",
+  "aiolimiter>=1.1",
+  "pydantic>=2.7",
+  "pyyaml>=6.0",
+  "fastapi>=0.115",
+  "jinja2>=3.1",
+  "python-multipart>=0.0.9",
+  "uvicorn>=0.30",
+]
+
+[dependency-groups]
+dev = ["pytest>=8.2", "pytest-asyncio>=0.24"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+asyncio_mode = "auto"
+filterwarnings = [
+  # шум SWIG-обёрток PyMuPDF на Python 3.14, к нашему коду не относится
+  "ignore:builtin type .* has no __module__ attribute:DeprecationWarning",
+  # TestClient в тестах; приложение само использует httpx только для запросов к gifts.ru
+  "ignore:Using `httpx` with `starlette.testclient` is deprecated",
+]

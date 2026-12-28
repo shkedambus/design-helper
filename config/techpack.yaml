@@ -1,0 +1,33 @@
+# Варианты щита и правила «цвет изделия → допустимые варианты».
+# CMYK в процентах 0..100. letter: knockout — буква «Т» вырезается из щита.
+# Значения стартовые и приблизительные: дизайнеры правят их сами.
+variants:
+  yellow:
+    title: "Жёлтый + чёрная Т"
+    shield: {cmyk: [0, 13, 100, 0]}
+    letter: {cmyk: [50, 50, 50, 100]}
+    swatches:
+      - {cmyk: [50, 50, 50, 100], label: ["CMYK 50/50/50/100", "Pantone Black 6 C"]}
+      - {cmyk: [0, 13, 100, 0], label: ["CMYK 0/13/100/0", "Pantone 108 C"]}
+  white:
+    title: "Белый (монохром)"
+    shield: {cmyk: [0, 0, 0, 0]}
+    letter: knockout
+    swatches:
+      - {cmyk: [0, 0, 0, 0], label: ["White"]}
+  black:
+    title: "Чёрный (монохром)"
+    shield: {cmyk: [50, 50, 50, 100]}
+    letter: knockout
+    swatches:
+      - {cmyk: [50, 50, 50, 100], label: ["CMYK 50/50/50/100", "Pantone Black 6 C"]}
+  engraving:
+    title: "Гравировка"
+    shield: {cmyk: [0, 0, 0, 100]}   # цвет только для отображения
+    letter: knockout
+    swatches:
+      - {cmyk: [0, 0, 0, 100], label: ["Гравировка"]}
+rules:
+  "черный": [white, yellow, engraving]
+  "белый": [yellow, black]
+  default: [yellow, white, black]

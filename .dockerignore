@@ -1,0 +1,11 @@
+.venv
+.git
+.superpowers
+cache
+tests
+docs
+template
+config
+assets
+!assets/shield.svg
+*.pdf
